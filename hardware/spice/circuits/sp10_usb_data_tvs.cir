@@ -1,18 +1,50 @@
-* SP10: USB D+/D- ESD clamping (TPD4E05U06 behavioral model)
-* Apply ESD pulse to data line and observe clamping and loading
+* SP10 - USB2.0 data-line protection (U5 = TPD4E05U06DQAR) and the R19/R20 22 ohm
+*        series resistors
+*
+* rev 0.3.2-fix:
+*   - TVS orientation in diode.lib was inverted (forward diode instead of a real
+*     clamp), so the old clamp numbers were meaningless.
+*   - Added an explicit 22 ohm vs 0 ohm insertion comparison.
+*
+* HONEST LIMITATION: the previous text claimed the 22 ohm resistors together
+* with the ESD capacitance "degrade the 480Mbps eye". The datasheet CL of the
+* TPD4E05U06 (DQA) is only 0.5pF, so 22 ohm * 0.5pF = 11ps and the capacitance
+* argument does not hold. What a SPICE run with ideal sources CAN show is the
+* line/termination effect of the series resistance. The real P0-3 concern is the
+* USB 2.0 HS source-termination/impedance requirement for the ESP32-S31 HS PHY,
+* which needs an eye-diagram measurement (or module IBIS, which Espressif does
+* not publish). Treat the numbers below as indicative only.
 
 .include models/custom/diode.lib
+.include models/custom/passive.lib
 
-* Data line with 22Ω series resistor and 90Ω differential load
-Rseries src dp 22
-Rterm dp 0 45
+* ---------- clamp behaviour: 8kV-class strike on DP ----------
+Xdut dpm 0 TPD4E05U06
+Idp  0 dpm PULSE(0 30 5n 0.8n 20n 30n 500n)
+Cline dpm 0 0.5p
 
-* TPD4E05U06: IO to GND
-XS1 dp 0 TPD4E05U06
+* ---------- insertion comparison on a 45 ohm line ----------
+* with the board's 22 ohm series resistor
+Vstep22 src22 0 PWL(0 0 100n 0 100.4n 0.4 200n 0.4)
+Rser22  src22 dp22 22
+Cpad22  dp22 0 0.5p
+Rterm22 dp22 0 45
 
-* ESD pulse on data line
-VESD src 0 PWL(0 0 1n 0 2n 8 10n 8 11n 0)
+* with 0 ohm (the proposed P0-3 fix)
+Vstep0  src0 0 PWL(0 0 100n 0 100.4n 0.4 200n 0.4)
+Rser0   src0 dp0 0.001
+Cpad0   dp0 0 0.5p
+Rterm0  dp0 0 45
 
-.tran 50p 20n
-.print tran v(dp) i(VESD)
+.tran 20p 300n
+.print tran v(dpm) v(dp22) v(dp0)
+
+.meas tran dp_clamp   MAX v(dpm)   FROM=1n TO=60n
+* thresholds are 10% / 90% of each case's own settled value (0.269V with 22 ohm,
+* 0.400V with 0 ohm) - the series R attenuates the swing, it barely slows the edge
+.meas tran tr_22ohm   TRIG v(dp22) VAL=0.027 RISE=1 TARG v(dp22) VAL=0.242 RISE=1
+.meas tran tr_0ohm    TRIG v(dp0)  VAL=0.040 RISE=1 TARG v(dp0)  VAL=0.360 RISE=1
+.meas tran vstep_22   FIND v(dp22) AT=200n
+.meas tran vstep_0    FIND v(dp0)  AT=200n
+
 .end

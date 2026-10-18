@@ -1,18 +1,45 @@
-* SP09: USB VBUS TVS clamping (TS24CA behavioral model)
-* Apply ESD-like pulse and observe clamp voltage
+* SP09 - USB VBUS transient protection (D2 = TPD1E10B06DPYR) and the EN-net
+*        TS24CA clamp with its series R5 100 Ohm
+*
+* rev 0.3.2-fix:
+*   - The previous revision put TS24CA on VBUS; on this board VBUS is protected
+*     by D2 (TPD1E10B06DPYR) and S1 (TS24CA) sits on the ESP32 EN net.
+*   - The TVS junctions in diode.lib were inverted (forward diode instead of a
+*     real clamp), so the old "clamp" numbers were meaningless.
+*   - A fast 30A ESD strike alone cannot exercise the TVS here: C12 (1uF) absorbs
+*     the whole charge and VBUS only reaches ~1.2V. Both a fast strike and the
+*     datasheet-surge-level (6A, 8/20us) strike are therefore simulated.
 
 .include models/custom/diode.lib
+.include models/custom/passive.lib
 
-* USB VBUS line with 1µF decoupling
-C1 vbus 0 1u
+* =========== case A: VBUS + D2, rated 8/20us surge (6A, 61000-4-5) ===========
+C12  vbus 0 1u
+XD2  vbus 0 TPD1E10B06
+ISURGE 0 esdA PWL(0 0 1u 1.5 4u 5.0 8u 6.0 14u 2.6 20u 0.8 30u 0.05 40u 0)
+VSENSE_A esdA vbus DC 0
 
-* TVS from VBUS to GND
-XS1 vbus 0 TS24CA
+* =========== case A2: VBUS + D2, fast 30A / <1ns ESD edge ===========
+XD2F vbusf 0 TPD1E10B06
+C12F vbusf 0 1u
+IESD 0 esdB PULSE(0 30 5n 0.8n 20n 30n 500n)
+VSENSE_B esdB vbusf DC 0
 
-* ESD surge source with 1Ω coupling
-VESD esd 0 PWL(0 0 1n 0 2n 100 20n 100 21n 0)
-R_ESD esd vbus 1
+* =========== case B: EN net, S1 (TS24CA) in series with R5 100 Ohm ===========
+* slow overdrive so the TVS is actually forced into conduction
+Ven  endrv 0 PWL(0 0 100u 0 200u 30 400u 30 500u 0)
+Rdrive endrv en 10
+Cen  en 0 1u
+XS1  en en_gnd TS24CA
+R5   en_gnd 0 100
 
-.tran 100p 50n
-.print tran v(vbus) i(VESD)
+.tran 50p 600u
+.print tran v(vbus) v(vbusf) v(en) v(en_gnd) i(VSENSE_A) i(VSENSE_B)
+
+.meas tran vbus_surge_clamp MAX v(vbus)     FROM=1u TO=60u
+.meas tran i_surge_peak    MAX i(VSENSE_A)  FROM=1u TO=60u
+.meas tran vbus_fast_max   MAX v(vbusf)     FROM=1n TO=100n
+.meas tran en_clamp        MAX v(en)        FROM=200u TO=400u
+.meas tran engnd_clamp     MAX v(en_gnd)    FROM=200u TO=400u
+
 .end

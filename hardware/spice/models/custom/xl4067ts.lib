@@ -1,40 +1,68 @@
 * XL4067TS 16:1 analog multiplexer behavioral model
-* VCC = +3.3V; Ron ~200Ω; Cch ~5pF; Cout ~20pF
-* Pins: COM, S1..S16, A0, A1, A2, A3, E#, VCC, GND
-* A0 = pin 11 (LSB), A3 = pin 8 (MSB), E# active low enable
+* rev 0.3.2-fix (2026-10-18): the previous revision had a fixed 200 Ohm
+*   resistor from IN to OUT in parallel with the switched path, so a channel
+*   could never actually turn off. Fixed - the channel is now switched only.
+*
+* Datasheet: hardware/docs/xl4067-datasheet.pdf
+*   Ron (on state) = 110 Ohm typ / 180 Ohm max at VCC = 4.5V, Isw = 1000uA.
+*   The board runs the muxes at VCC = +3.3V (net +3.3V), i.e. below the
+*   lowest tabulated condition, so 200 Ohm is used here as a deliberately
+*   conservative value.
+*   VIL = 1.35V max / VIH = 3.15V min at VCC = 4.5V, so the 3.3V MCU GPIO
+*   levels drive the address and E# pins correctly.
+*   IS(OFF) = +-0.1uA per channel, +-0.8uA over all channels.
+*
+*   *** UNVERIFIED ASSUMPTIONS ***
+*   The XL4067 datasheet contains NO capacitance, charge-injection, off-isolation
+*   or timing table at all - it is a static-parameter only datasheet. CCH, COUT
+*   and COFF below are engineering estimates for a 4067-class switch, NOT
+*   datasheet values. SP04/SP05 results that depend on them (settling margin,
+*   crosstalk) must therefore be confirmed by measurement. COFF is exposed as a
+*   parameter so SP05 can show the sensitivity instead of asserting one number.
+*
+* Symbol pinout used on the board (XL4067TS):
+*   1=Z(common)  9..2=Y0..Y7  10=A(LSB) 11=B 12=GND 13=D(MSB) 14=C
+*   15=E#(active low enable)  16..23=Y15..Y8  24=VCC
+* => KEYS_CH_A = A (LSB, pin 10), KEYS_CH_B = B (pin 11),
+*    KEYS_CH_C = C (pin 14), KEYS_CH_D = D (MSB, pin 13).
 
-.SUBCKT XL4067TS_CHAN IN OUT CTRL VCC GND
-R1 IN OUT 200
-C1 IN GND 5p
-C2 OUT GND 1p
-BCTRL CTRL_INT 0 V=V(CTRL,GND)>1.5?3.3:0
-G1 OUT GND VALUE={V(IN,OUT)/200 * (V(CTRL_INT,GND)>1.5?1:0)}
+* One channel: bidirectional switched 200 Ohm path, 5pF to GND, hi-Z when off.
+* COFF = off-switch drain-source capacitance (channel-to-common feedthrough).
+.SUBCKT XL4067TS_CHAN IN OUT CTRL VCC GND PARAMS: CCH=5p COFF=0.2p
+C1 IN GND {CCH}
+C2 IN OUT {COFF}
+* IS(OFF) leakage also gives floating inputs a DC path (avoids singular matrices)
+RLEAK IN GND 100MEG
+* NOTE on the sign: a G element drives (V(OUT)-V(IN))/R FROM OUT, which is what
+* a real 200 Ohm channel resistor between IN and OUT does. Using V(IN,OUT)
+* here instead produces a NEGATIVE resistance and makes the sim diverge.
+G1 OUT GND VALUE={ V(OUT,IN)/200 * (V(CTRL,GND)>1.5?1:0) }
 .ENDS XL4067TS_CHAN
 
-.SUBCKT XL4067TS COM S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 A0 A1 A2 A3 EB VCC GND
+.SUBCKT XL4067TS COM S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 S13 S14 S15 S16 A0 A1 A2 A3 EB VCC GND PARAMS: COFF=0.2p CCOM=20p
 
-* Decode address
+* Address decode
 BADDR ADDR 0 V=V(A0,GND)>1.65?1:0 + 2*(V(A1,GND)>1.65?1:0) + 4*(V(A2,GND)>1.65?1:0) + 8*(V(A3,GND)>1.65?1:0)
 BEN EN 0 V=V(EB,GND)<1.0?3.3:0
 
-X1  S1  COM CH1  VCC GND XL4067TS_CHAN
-X2  S2  COM CH2  VCC GND XL4067TS_CHAN
-X3  S3  COM CH3  VCC GND XL4067TS_CHAN
-X4  S4  COM CH4  VCC GND XL4067TS_CHAN
-X5  S5  COM CH5  VCC GND XL4067TS_CHAN
-X6  S6  COM CH6  VCC GND XL4067TS_CHAN
-X7  S7  COM CH7  VCC GND XL4067TS_CHAN
-X8  S8  COM CH8  VCC GND XL4067TS_CHAN
-X9  S9  COM CH9  VCC GND XL4067TS_CHAN
-X10 S10 COM CH10 VCC GND XL4067TS_CHAN
-X11 S11 COM CH11 VCC GND XL4067TS_CHAN
-X12 S12 COM CH12 VCC GND XL4067TS_CHAN
-X13 S13 COM CH13 VCC GND XL4067TS_CHAN
-X14 S14 COM CH14 VCC GND XL4067TS_CHAN
-X15 S15 COM CH15 VCC GND XL4067TS_CHAN
-X16 S16 COM CH16 VCC GND XL4067TS_CHAN
+X1  S1  COM CH1  VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
+X2  S2  COM CH2  VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
+X3  S3  COM CH3  VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
+X4  S4  COM CH4  VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
+X5  S5  COM CH5  VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
+X6  S6  COM CH6  VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
+X7  S7  COM CH7  VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
+X8  S8  COM CH8  VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
+X9  S9  COM CH9  VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
+X10 S10 COM CH10 VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
+X11 S11 COM CH11 VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
+X12 S12 COM CH12 VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
+X13 S13 COM CH13 VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
+X14 S14 COM CH14 VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
+X15 S15 COM CH15 VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
+X16 S16 COM CH16 VCC GND XL4067TS_CHAN PARAMS: COFF={COFF}
 
-* Decode control for each channel
+* Per-channel select (address + active-low enable)
 BCH1 CH1 0 V=(V(EN,GND)>0.5 && V(ADDR,GND)>=0 && V(ADDR,GND)<1)?3.3:0
 BCH2 CH2 0 V=(V(EN,GND)>0.5 && V(ADDR,GND)>=1 && V(ADDR,GND)<2)?3.3:0
 BCH3 CH3 0 V=(V(EN,GND)>0.5 && V(ADDR,GND)>=2 && V(ADDR,GND)<3)?3.3:0
@@ -52,7 +80,7 @@ BCH14 CH14 0 V=(V(EN,GND)>0.5 && V(ADDR,GND)>=13 && V(ADDR,GND)<14)?3.3:0
 BCH15 CH15 0 V=(V(EN,GND)>0.5 && V(ADDR,GND)>=14 && V(ADDR,GND)<15)?3.3:0
 BCH16 CH16 0 V=(V(EN,GND)>0.5 && V(ADDR,GND)>=15 && V(ADDR,GND)<16)?3.3:0
 
-* Output capacitance to ground
-COUT COM GND 20p
+* Common output capacitance
+COUT COM GND {CCOM}
 
 .ENDS XL4067TS

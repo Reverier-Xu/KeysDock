@@ -1,17 +1,20 @@
-* XL-6028RGBW-WS2812B behavioral current-load model
-* Each LED has 100nF decoupling and draws ~18-60mA depending on color/brightness.
-* Full white (R+G+B+W max) ~60mA per LED typical.
+* XL-6028RGBW-WS2812B behavioral current-load model (rev 0.3.2 update)
+* XL-6028RGBW: constant-current 12mA/channel x 4 channels (RGBW) -> 48mA full white.
+* VIH = 0.5*VDD (3.3V logic OK at VCC=4.4V). Per-LED 100nF decoupling is lumped
+* here as Ceq = 82 * 100nF = 8.2uF; board-level VCC bulk
+* (C15+C32 = 2uF, C33/C34 = 20uF, C35/C36 = 200uF -> 222uF) is placed
+* explicitly in SP12. Total VCC capacitance on the board = 230.2uF.
 * Current is zero below ~2V LED forward threshold (smooth transition).
 
 * Single LED model with data passthrough
-.SUBCKT WS2812B VCC GND DIN DOUT PARAMS: ICC=18m
+.SUBCKT WS2812B VCC GND DIN DOUT PARAMS: ICC=48m
 C1 VCC GND 100n
 GLED VCC GND VALUE={ICC * ((V(VCC,GND)-2.0)/0.2 < 0 ? 0 : ((V(VCC,GND)-2.0)/0.2 > 1 ? 1 : (V(VCC,GND)-2.0)/0.2))}
 BDOUT DOUT 0 V=V(DIN,GND)
 .ENDS WS2812B
 
 * 82-LED chain equivalent for power simulations
-.SUBCKT LED_CHAIN_82 VCC GND PARAMS: ICC=18m
+.SUBCKT LED_CHAIN_82 VCC GND PARAMS: ICC=48m
 Ceq VCC GND 8.2u
 Gchain VCC GND VALUE={82*ICC * ((V(VCC,GND)-2.0)/0.2 < 0 ? 0 : ((V(VCC,GND)-2.0)/0.2 > 1 ? 1 : (V(VCC,GND)-2.0)/0.2))}
 .ENDS LED_CHAIN_82

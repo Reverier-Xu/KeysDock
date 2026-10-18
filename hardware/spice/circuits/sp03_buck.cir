@@ -1,28 +1,44 @@
-* SP03: TPS62142 buck regulation, load transient, and inrush
-* Models the ~220µF total output capacitance and system load steps
-* The buck is modeled as a ramped 3.3V source with 50mΩ output resistance.
+* SP03: TPS62142 buck regulation, load transient, dropout (rev 0.3.2)
+* +3.3V output capacitance per rev 0.3.2 schematic:
+*   C6 22uF + 5 keysgroups x (C18 4.7uF + C19 10uF) + TLA2518 decoupling ~3.3uF
+*   ~= 100uF total (old sim assumed 242uF).
+* Load: ESP32-S31 Wi-Fi module peaks ~0.8A (IVDD min 0.8A per module datasheet).
+* Dropout check: with USB present but charger still in boot-default USB100 mode,
+*   SYS follows battery (~3.45V) -> buck input near its 3.5V minimum.
 
 .include models/custom/passive.lib
+.include models/custom/tps62142.lib
 
-* +4V input rail
-VIN vin 0 DC 4.4
+* +4V input rail, dipping to 3.45V at 40ms (battery-supplement scenario)
+VIN vin 0 PWL(0 0 1u 4.4 40m 4.4 40.1m 3.45 70m 3.45)
 
-* Buck output with soft-start ramp and output resistance
-VBUCK vreg 0 PWL(0 0 1u 0 2u 3.3 100m 3.3)
-ROUT vreg vout 50m
+XU3 vin vin vin vin ss 0 0 0 0 pg 0 vout vout vout swA swB swC 0 TPS62142
+* isolate the three parallel SW-pin ideal sources (avoid singular matrix)
+RswA swA sw 1m
+RswB swB sw 1m
+RswC swC sw 1m
+* Inductor + output capacitance bank (~100uF total)
+XL1 sw vout L_2U2_BUCK
+Xcout1 vout 0 C0402_22U
+Xcout2 vout 0 C0402_10U
+Xcout3 vout 0 C0402_10U
+Xcout4 vout 0 C0402_10U
+Xcout5 vout 0 C0402_10U
+Xcout6 vout 0 C0402_10U
+Xcout7 vout 0 C0402_4U7
+Xcout8 vout 0 C0402_4U7
+Xcout9 vout 0 C0402_4U7
+Xcout10 vout 0 C0402_4U7
+Xcout11 vout 0 C0402_4U7
+Xcout12 vout 0 C0402_1U
+Xcout13 vout 0 C0402_1U
 
-* Total output capacitance on +3.3V rail
-Cout1 vout 0 22u
-Cout2 vout 0 10u
-Cout3 vout 0 1u
-Cout4 vout 0 4.7u
-Cout5 vout 0 4.7u
-Cout6 vout 0 100u
-Cout7 vout 0 100u
-
-* Load: stepped from 100mA to 1A to show transient response
-ILOAD vout 0 PWL(0 0 5m 100m 10m 100m 11m 1.0 30m 1.0 31m 100m 60m 100m)
+* Load steps: 100mA idle -> 0.8A Wi-Fi burst -> 100mA
+ILOAD vout 0 PWL(0 0 5m 100m 10m 100m 11m 0.8 30m 0.8 31m 100m 70m 100m)
 
 .tran 1u 70m
-.print tran v(vout) I(VIN) I(VBUCK)
+.print tran v(vin) v(vout) v(pg) i(VIN)
+.meas tran vout_reg AVG v(vout) FROM=20m TO=30m
+.meas tran vout_drop AVG v(vout) FROM=55m TO=70m
+.meas tran vout_min MIN v(vout) FROM=10m TO=13m
 .end

@@ -3,168 +3,1086 @@
     "id": "SP01",
     "file": "sp01_vbat_divider.cir",
     "returncode": 0,
-    "success": true,
-    "log": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP01.log",
-    "raw": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP01.raw",
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
     "errors": "",
-    "metrics": {
-      "has_error_keyword": false
-    }
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "ain7_at42": 2.1,
+      "ain7_at45": 2.25,
+      "ain7_at30": 1.5
+    },
+    "derived": {},
+    "checks": [
+      {
+        "metric": "ain7_at42",
+        "op": "between",
+        "limit": [
+          2.05,
+          2.15
+        ],
+        "unit": "V",
+        "note": "AIN7 = VBAT/2 at 4.2V (R8/R9 100k/100k)",
+        "value": 2.1,
+        "pass": true,
+        "detail": "2.05 <= 2.1 <= 2.15",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "ain7_at45",
+        "op": "lt",
+        "limit": 2.4,
+        "unit": "V",
+        "note": "AIN7 must stay below AVDD 3.3V even at VBAT=4.5V",
+        "value": 2.25,
+        "pass": true,
+        "detail": "2.25 < 2.4",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      }
+    ]
   },
   {
     "id": "SP02",
     "file": "sp02_charger.cir",
     "returncode": 0,
-    "success": true,
-    "log": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP02.log",
-    "raw": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP02.raw",
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
     "errors": "",
-    "metrics": {
-      "has_error_keyword": false
-    }
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "sysa_avg": 3.43678,
+      "sysb_avg": 4.38314,
+      "sysc_avg": 3.43678,
+      "ichga_avg": 0.0,
+      "ichgb_avg": 1.07649,
+      "ichgc_avg": 0.0,
+      "sysa_nousb": 3.48659
+    },
+    "derived": {},
+    "checks": [
+      {
+        "metric": "sysb_avg",
+        "op": "between",
+        "limit": [
+          4.3,
+          4.45
+        ],
+        "unit": "V",
+        "note": "ILIM mode: SYS regulated ~4.4V",
+        "value": 4.38314,
+        "pass": true,
+        "detail": "4.3 <= 4.38314 <= 4.45",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "ichgb_avg",
+        "op": "between",
+        "limit": [
+          0.9,
+          1.25
+        ],
+        "unit": "A",
+        "note": "fast-charge current ~1.19A (KISET/750R)",
+        "value": 1.07649,
+        "pass": true,
+        "detail": "0.9 <= 1.07649 <= 1.25",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "ichga_avg",
+        "op": "lt",
+        "limit": 0.01,
+        "unit": "A",
+        "note": "USB100 default + 330mA system load => supplement, no charge",
+        "value": 0.0,
+        "pass": true,
+        "detail": "0 < 0.01",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "ichgc_avg",
+        "op": "lt",
+        "limit": 0.01,
+        "unit": "A",
+        "note": "EN1=EN2=1 must disable charging (standby)",
+        "value": 0.0,
+        "pass": true,
+        "detail": "0 < 0.01",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "sysa_avg",
+        "op": "between",
+        "limit": [
+          3.35,
+          3.55
+        ],
+        "unit": "V",
+        "note": "USB100 supplement mode SYS = VBAT-50mV",
+        "value": 3.43678,
+        "pass": true,
+        "detail": "3.35 <= 3.43678 <= 3.55",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "sysa_nousb",
+        "op": "between",
+        "limit": [
+          3.3,
+          3.6
+        ],
+        "unit": "V",
+        "note": "no-USB: SYS follows the battery",
+        "value": 3.48659,
+        "pass": true,
+        "detail": "3.3 <= 3.48659 <= 3.6",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      }
+    ]
   },
   {
     "id": "SP03",
     "file": "sp03_buck.cir",
     "returncode": 0,
-    "success": true,
-    "log": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP03.log",
-    "raw": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP03.raw",
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
     "errors": "",
-    "metrics": {
-      "has_error_keyword": false
-    }
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "vout_reg": 3.25987,
+      "vout_drop": 3.29498,
+      "vout_min": 3.25987
+    },
+    "derived": {},
+    "checks": [
+      {
+        "metric": "vout_reg",
+        "op": "between",
+        "limit": [
+          3.2,
+          3.35
+        ],
+        "unit": "V",
+        "note": "+3.3V regulation at 0.8A burst",
+        "value": 3.25987,
+        "pass": true,
+        "detail": "3.2 <= 3.25987 <= 3.35",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "vout_drop",
+        "op": "gt",
+        "limit": 3.15,
+        "unit": "V",
+        "note": "still regulated with VIN = 3.45V (battery boundary)",
+        "value": 3.29498,
+        "pass": true,
+        "detail": "3.29498 > 3.15",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "vout_min",
+        "op": "gt",
+        "limit": 2.9,
+        "unit": "V",
+        "note": "worst-case transient dip",
+        "value": 3.25987,
+        "pass": true,
+        "detail": "3.25987 > 2.9",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      }
+    ]
   },
   {
     "id": "SP04",
     "file": "sp04_hall_mux_adc.cir",
     "returncode": 0,
-    "success": true,
-    "log": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP04.log",
-    "raw": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP04.raw",
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
     "errors": "",
-    "metrics": {
-      "has_error_keyword": false
-    }
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "v_hall": 1.98,
+      "t_addr50": 9.95e-06,
+      "v_step": -0.000325558,
+      "t_settle": 9.98069e-06,
+      "err_chain": -6.6852e-05
+    },
+    "derived": {
+      "t_settle_after_edge": 3.069000000000055e-08
+    },
+    "checks": [
+      {
+        "metric": "t_settle_after_edge",
+        "op": "lt",
+        "limit": 4e-07,
+        "unit": "s",
+        "note": "must settle inside the 400ns acquisition window",
+        "value": 3.069000000000055e-08,
+        "pass": true,
+        "detail": "3.069e-08 < 4e-07",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "err_chain",
+        "op": "between",
+        "limit": [
+          -0.4,
+          0.4
+        ],
+        "unit": "mV",
+        "note": "held sample within 1/2 LSB of the hall output",
+        "value": -6.6852e-05,
+        "pass": true,
+        "detail": "-0.4 <= -6.6852e-05 <= 0.4",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      }
+    ]
   },
   {
     "id": "SP05",
     "file": "sp05_mux_crosstalk.cir",
     "returncode": 0,
-    "success": true,
-    "log": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP05.log",
-    "raw": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP05.raw",
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
     "errors": "",
-    "metrics": {
-      "has_error_keyword": false
-    }
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "com_dc": 1.65,
+      "rip_max": 0.250896,
+      "rip_min": -0.251556
+    },
+    "derived": {
+      "ripple_pp_mv": 0.502452
+    },
+    "checks": [
+      {
+        "metric": "com_dc",
+        "op": "between",
+        "limit": [
+          1.64,
+          1.66
+        ],
+        "unit": "V",
+        "note": "common node tracks the selected channel",
+        "value": 1.65,
+        "pass": true,
+        "detail": "1.64 <= 1.65 <= 1.66",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "ripple_pp_mv",
+        "op": "lt",
+        "limit": 5.0,
+        "unit": "mV",
+        "note": "off-channel feedthrough (ASSUMES COFF=0.2pF; unverified)",
+        "value": 0.502452,
+        "pass": true,
+        "detail": "0.502452 < 5",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      }
+    ]
   },
   {
     "id": "SP06",
     "file": "sp06_ground_noise.cir",
     "returncode": 0,
-    "success": true,
-    "log": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP06.log",
-    "raw": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP06.raw",
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
     "errors": "",
-    "metrics": {
-      "has_error_keyword": false
-    }
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "gnda_a_pp": 0.00100506,
+      "adc_a_err": 0.99999,
+      "gnda_b_pp": 0.000300002,
+      "adc_b_err": 0.221339
+    },
+    "derived": {},
+    "checks": [
+      {
+        "metric": "gnda_a_pp",
+        "op": "lt",
+        "limit": 0.005,
+        "unit": "V",
+        "note": "GNDA bounce from a 1A LED step in GNDD",
+        "value": 0.00100506,
+        "pass": true,
+        "detail": "0.00100506 < 0.005",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "gnda_b_pp",
+        "op": "lt",
+        "limit": 0.005,
+        "unit": "V",
+        "note": "GNDA bounce from the buck return through the single bridge",
+        "value": 0.000300002,
+        "pass": true,
+        "detail": "0.000300002 < 0.005",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "adc_a_err",
+        "op": "lt",
+        "limit": 2.0,
+        "unit": "mV",
+        "note": "ADC reference error from scenario A (<2.5 LSB)",
+        "value": 0.99999,
+        "pass": true,
+        "detail": "0.99999 < 2",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "adc_b_err",
+        "op": "lt",
+        "limit": 2.0,
+        "unit": "mV",
+        "note": "ADC reference error from scenario B (<2.5 LSB)",
+        "value": 0.221339,
+        "pass": true,
+        "detail": "0.221339 < 2",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      }
+    ]
   },
   {
     "id": "SP07",
     "file": "sp07_pdn_impedance.cir",
     "returncode": 0,
-    "success": true,
-    "log": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP07.log",
-    "raw": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP07.raw",
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
     "errors": "",
-    "metrics": {
-      "has_error_keyword": false
-    }
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "z_10k": 0.0453179,
+      "z_100k": 0.00875292,
+      "z_1meg": 0.00413218,
+      "z_10meg": 0.00364271,
+      "z_peak": 0.05
+    },
+    "derived": {},
+    "checks": [
+      {
+        "metric": "z_1meg",
+        "op": "lt",
+        "limit": 0.05,
+        "unit": "ohm",
+        "note": "|Z| of +3.3V at 1MHz",
+        "value": 0.00413218,
+        "pass": true,
+        "detail": "0.00413218 < 0.05",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "z_10meg",
+        "op": "lt",
+        "limit": 0.1,
+        "unit": "ohm",
+        "note": "|Z| of +3.3V at 10MHz",
+        "value": 0.00364271,
+        "pass": true,
+        "detail": "0.00364271 < 0.1",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "z_peak",
+        "op": "lt",
+        "limit": 0.1,
+        "unit": "ohm",
+        "note": "peak |Z| over 10Hz..100MHz",
+        "value": 0.05,
+        "pass": true,
+        "detail": "0.05 < 0.1",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      }
+    ]
   },
   {
     "id": "SP08",
     "file": "sp08_sleep_wake.cir",
     "returncode": 0,
-    "success": true,
-    "log": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP08.log",
-    "raw": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP08.raw",
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
     "errors": "",
-    "metrics": {
-      "has_error_keyword": false
-    }
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "t_wake": 0.0125505,
+      "v_awake_idle": 3.3,
+      "vout_asleep": 0.0
+    },
+    "derived": {
+      "t_wake_latency": 0.010550499999999999
+    },
+    "checks": [
+      {
+        "metric": "t_wake_latency",
+        "op": "lt",
+        "limit": 0.0151,
+        "unit": "s",
+        "note": "worst case = one poll interval (datasheet max 15ms)",
+        "value": 0.010550499999999999,
+        "pass": true,
+        "detail": "0.0105505 < 0.0151",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "vout_asleep",
+        "op": "lt",
+        "limit": 0.1,
+        "unit": "V",
+        "note": "VOUT must be high-Z in sleep mode",
+        "value": 0.0,
+        "pass": true,
+        "detail": "0 < 0.1",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      }
+    ]
   },
   {
     "id": "SP09",
     "file": "sp09_usb_vbus_tvs.cir",
     "returncode": 0,
-    "success": true,
-    "log": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP09.log",
-    "raw": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP09.raw",
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
     "errors": "",
-    "metrics": {
-      "has_error_keyword": false
-    }
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "vbus_surge_clamp": 10.9642,
+      "i_surge_peak": 6.0,
+      "vbus_fast_max": 1.21198,
+      "en_clamp": 28.5735,
+      "engnd_clamp": 14.2654
+    },
+    "derived": {},
+    "checks": [
+      {
+        "metric": "vbus_surge_clamp",
+        "op": "lt",
+        "limit": 20.0,
+        "unit": "V",
+        "note": "VBUS clamp under the rated 6A 8/20us surge",
+        "value": 10.9642,
+        "pass": true,
+        "detail": "10.9642 < 20",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "vbus_fast_max",
+        "op": "lt",
+        "limit": 5.0,
+        "unit": "V",
+        "note": "C12 1uF alone absorbs a 30A fast ESD strike",
+        "value": 1.21198,
+        "pass": true,
+        "detail": "1.21198 < 5",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "en_clamp",
+        "op": "lt",
+        "limit": 3.6,
+        "unit": "V",
+        "note": "EN pin must stay inside the ESP32 absolute max (P0-5)",
+        "value": 28.5735,
+        "pass": false,
+        "detail": "28.5735 < 3.6",
+        "known_open": true,
+        "known_open_reason": "P0-5 TS24CA on EN is a 24V-class part behind R5 100 ohm",
+        "unexpectedly_fixed": false
+      }
+    ]
   },
   {
     "id": "SP10",
     "file": "sp10_usb_data_tvs.cir",
     "returncode": 0,
-    "success": true,
-    "log": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP10.log",
-    "raw": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP10.raw",
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
     "errors": "",
-    "metrics": {
-      "has_error_keyword": false
-    }
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "dp_clamp": 38.8242,
+      "tr_22ohm": 3.20112e-10,
+      "tr_0ohm": 3.20007e-10,
+      "vstep_22": 0.268657,
+      "vstep_0": 0.399991
+    },
+    "derived": {},
+    "checks": [
+      {
+        "metric": "dp_clamp",
+        "op": "lt",
+        "limit": 45.0,
+        "unit": "V",
+        "note": "data-line clamp (model extrapolated past 5A)",
+        "value": 38.8242,
+        "pass": true,
+        "detail": "38.8242 < 45",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "tr_22ohm",
+        "op": "lt",
+        "limit": 1e-09,
+        "unit": "s",
+        "note": "10-90% edge into a 45 ohm line with R19/R20 = 22 ohm",
+        "value": 3.20112e-10,
+        "pass": true,
+        "detail": "3.20112e-10 < 1e-09",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      }
+    ]
   },
   {
     "id": "SP11",
     "file": "sp11_adc_sampling.cir",
     "returncode": 0,
-    "success": true,
-    "log": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP11.log",
-    "raw": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP11.raw",
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
     "errors": "",
-    "metrics": {
-      "has_error_keyword": true
-    }
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "err_350_400ns": -1.58325e-08,
+      "err_2k_400ns": -344.798,
+      "err_2k_200ns": -7591.42
+    },
+    "derived": {},
+    "checks": [
+      {
+        "metric": "err_350_400ns",
+        "op": "between",
+        "limit": [
+          -403.0,
+          403.0
+        ],
+        "unit": "uV",
+        "note": "real scan path, 400ns window, < 1/2 LSB",
+        "value": -1.58325e-08,
+        "pass": true,
+        "detail": "-403 <= -1.58325e-08 <= 403",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "err_2k_400ns",
+        "op": "between",
+        "limit": [
+          -403.0,
+          403.0
+        ],
+        "unit": "uV",
+        "note": "2k source, 400ns window, < 1/2 LSB",
+        "value": -344.798,
+        "pass": true,
+        "detail": "-403 <= -344.798 <= 403",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      }
+    ]
   },
   {
     "id": "SP12",
     "file": "sp12_led_load_switch.cir",
     "returncode": 0,
-    "success": true,
-    "log": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP12.log",
-    "raw": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP12.raw",
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
     "errors": "",
-    "metrics": {
-      "has_error_keyword": false
-    }
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "ipeak": 20.3969,
+      "vcc_min": 1.37149,
+      "src_min": 1.34047,
+      "iload": 3.936,
+      "vout_ss": 3.57344
+    },
+    "derived": {},
+    "checks": [
+      {
+        "metric": "ipeak",
+        "op": "lt",
+        "limit": 2.0,
+        "unit": "A",
+        "note": "TPS22910A is rated 2A continuous, no current limit (P0-2)",
+        "value": 20.3969,
+        "pass": false,
+        "detail": "20.3969 < 2",
+        "known_open": true,
+        "known_open_reason": "P0-2 TPS22910A drives 230uF, inrush far beyond the 2A rating",
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "iload",
+        "op": "lt",
+        "limit": 2.0,
+        "unit": "A",
+        "note": "steady full-white LED chain current (P0-2)",
+        "value": 3.936,
+        "pass": false,
+        "detail": "3.936 < 2",
+        "known_open": true,
+        "known_open_reason": "P0-2 82 LED full-white chain draws ~3.9A",
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "vcc_min",
+        "op": "gt",
+        "limit": 2.5,
+        "unit": "V",
+        "note": "VCC must not collapse during switch-on",
+        "value": 1.37149,
+        "pass": false,
+        "detail": "1.37149 > 2.5",
+        "known_open": true,
+        "known_open_reason": "P0-2 VCC collapses during switch-on",
+        "unexpectedly_fixed": false
+      }
+    ]
   },
   {
     "id": "SP13",
     "file": "sp13_vbat_ripple.cir",
     "returncode": 0,
-    "success": true,
-    "log": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP13.log",
-    "raw": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP13.raw",
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
     "errors": "",
-    "metrics": {
-      "has_error_keyword": false
-    }
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "vbat_on_a": 3.69981,
+      "vbat_on_b": 3.69981,
+      "vbat_off_a": -0.000179931,
+      "vbat_off_b": -0.000162738,
+      "vbat_off_chg_a": 4.19745,
+      "vbat_off_chg_b": 4.05766,
+      "ichg_off_a": 0.00245785,
+      "ichg_off_b": -0.0674008
+    },
+    "derived": {},
+    "checks": [
+      {
+        "metric": "vbat_on_a",
+        "op": "between",
+        "limit": [
+          3.55,
+          3.8
+        ],
+        "unit": "V",
+        "note": "S3 pos1: battery can carry the 13 ohm system load",
+        "value": 3.69981,
+        "pass": true,
+        "detail": "3.55 <= 3.69981 <= 3.8",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "vbat_off_a",
+        "op": "lt",
+        "limit": 1.0,
+        "unit": "V",
+        "note": "S3 pos3 + 13 ohm load: D1 must block discharge",
+        "value": -0.000179931,
+        "pass": true,
+        "detail": "-0.000179931 < 1",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "ichg_off_a",
+        "op": "between",
+        "limit": [
+          -0.01,
+          0.01
+        ],
+        "unit": "A",
+        "note": "S3 pos3 + USB: silicon D1 cannot charge a 3.7V cell (P1-5)",
+        "value": 0.00245785,
+        "pass": true,
+        "detail": "-0.01 <= 0.00245785 <= 0.01",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      }
+    ]
+  },
+  {
+    "id": "SP14",
+    "file": "sp14_strapping.cir",
+    "returncode": 0,
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
+    "errors": "",
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "t_en_vih": 0.0158797,
+      "io61a_en": 3.3,
+      "io61b_en": 0.0326733,
+      "io60_en": 3.3,
+      "en1_rst": 0.0,
+      "v33_stable": 3.3
+    },
+    "derived": {},
+    "checks": [
+      {
+        "metric": "t_en_vih",
+        "op": "between",
+        "limit": [
+          0.005,
+          0.025
+        ],
+        "unit": "s",
+        "note": "EN RC crosses VIH only after the rail is stable",
+        "value": 0.0158797,
+        "pass": true,
+        "detail": "0.005 <= 0.0158797 <= 0.025",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "io61a_en",
+        "op": "gt",
+        "limit": 3.0,
+        "unit": "V",
+        "note": "BOOT_0 released -> SPI boot",
+        "value": 3.3,
+        "pass": true,
+        "detail": "3.3 > 3",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "io61b_en",
+        "op": "lt",
+        "limit": 0.5,
+        "unit": "V",
+        "note": "BOOT_0 pressed -> joint download boot",
+        "value": 0.0326733,
+        "pass": true,
+        "detail": "0.0326733 < 0.5",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "io60_en",
+        "op": "gt",
+        "limit": 3.0,
+        "unit": "V",
+        "note": "BOOT_1 released",
+        "value": 3.3,
+        "pass": true,
+        "detail": "3.3 > 3",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "en1_rst",
+        "op": "lt",
+        "limit": 0.1,
+        "unit": "V",
+        "note": "BQ24074 EN1 reads low while the MCU is in reset",
+        "value": 0.0,
+        "pass": true,
+        "detail": "0 < 0.1",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      }
+    ]
+  },
+  {
+    "id": "SP15",
+    "file": "sp15_inductor_ripple.cir",
+    "returncode": 0,
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
+    "errors": "",
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "il_max_1a": 1.14827,
+      "il_min_1a": 0.969117,
+      "vout_1a": 3.24218,
+      "il_max_2a": 2.06234,
+      "il_min_2a": 1.89859,
+      "vout_2a": 3.14738
+    },
+    "derived": {
+      "dil_1a": 0.1791529999999999,
+      "dil_2a": 0.16374999999999984
+    },
+    "checks": [
+      {
+        "metric": "il_max_1a",
+        "op": "lt",
+        "limit": 2.0,
+        "unit": "A",
+        "note": "inductor peak at the realistic ~1A load",
+        "value": 1.14827,
+        "pass": true,
+        "detail": "1.14827 < 2",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "il_max_2a",
+        "op": "lt",
+        "limit": 2.45,
+        "unit": "A",
+        "note": "inductor peak at a 2A load vs ILIMF min 2.45A (2A is the IC rating)",
+        "value": 2.06234,
+        "pass": true,
+        "detail": "2.06234 < 2.45",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "vout_1a",
+        "op": "between",
+        "limit": [
+          3.2,
+          3.35
+        ],
+        "unit": "V",
+        "note": "regulation at 1A",
+        "value": 3.24218,
+        "pass": true,
+        "detail": "3.2 <= 3.24218 <= 3.35",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      }
+    ]
   },
   {
     "id": "SP16",
     "file": "sp16_ts_bias.cir",
     "returncode": 0,
-    "success": true,
-    "log": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP16.log",
-    "raw": "/home/reverier/Code/Hardware/KeysDock/hardware/spice/results/SP16.raw",
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
     "errors": "",
-    "metrics": {
-      "has_error_keyword": false
-    }
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "ts_good_v": 0.75,
+      "ts_bad_v": 4.52971,
+      "chg_good_v": 0.0,
+      "chg_bad_v": 3.3
+    },
+    "derived": {},
+    "checks": [
+      {
+        "metric": "ts_good_v",
+        "op": "between",
+        "limit": [
+          0.3,
+          2.1
+        ],
+        "unit": "V",
+        "note": "R14 = 10k to GND is inside the TS window",
+        "value": 0.75,
+        "pass": true,
+        "detail": "0.3 <= 0.75 <= 2.1",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "chg_good_v",
+        "op": "lt",
+        "limit": 0.5,
+        "unit": "V",
+        "note": "charging allowed with the board TS network",
+        "value": 0.0,
+        "pass": true,
+        "detail": "0 < 0.5",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "ts_bad_v",
+        "op": "gt",
+        "limit": 2.1,
+        "unit": "V",
+        "note": "control case: VIN-referenced divider must fault",
+        "value": 4.52971,
+        "pass": true,
+        "detail": "4.52971 > 2.1",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "chg_bad_v",
+        "op": "gt",
+        "limit": 2.5,
+        "unit": "V",
+        "note": "control case: CHG de-asserted on TS fault",
+        "value": 3.3,
+        "pass": true,
+        "detail": "3.3 > 2.5",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      }
+    ]
+  },
+  {
+    "id": "SP17",
+    "file": "sp17_tusb320_vbus_det.cir",
+    "returncode": 0,
+    "sim_ok": true,
+    "requirements_ok": true,
+    "status": "OK",
+    "errors": "",
+    "real_errors": [],
+    "failed_measures": [],
+    "measurements": {
+      "vdet_at5": 0.477387,
+      "vbus_th": 3.29921,
+      "iload5": -5.02513e-06
+    },
+    "derived": {},
+    "checks": [
+      {
+        "metric": "vdet_at5",
+        "op": "between",
+        "limit": [
+          0.45,
+          0.5
+        ],
+        "unit": "V",
+        "note": "VBUS_DET pin at VBUS = 5V",
+        "value": 0.477387,
+        "pass": true,
+        "detail": "0.45 <= 0.477387 <= 0.5",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "vbus_th",
+        "op": "between",
+        "limit": [
+          2.95,
+          3.8
+        ],
+        "unit": "V",
+        "note": "attach threshold must sit in the datasheet window",
+        "value": 3.29921,
+        "pass": true,
+        "detail": "2.95 <= 3.29921 <= 3.8",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      },
+      {
+        "metric": "iload5",
+        "op": "lt",
+        "limit": 1e-05,
+        "unit": "A",
+        "note": "DC load on VBUS from the divider",
+        "value": -5.02513e-06,
+        "pass": true,
+        "detail": "-5.02513e-06 < 1e-05",
+        "known_open": false,
+        "known_open_reason": null,
+        "unexpectedly_fixed": false
+      }
+    ]
   }
 ]

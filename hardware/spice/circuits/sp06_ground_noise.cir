@@ -1,25 +1,43 @@
-* SP06: Ground noise coupling across GNDA/GNDD split and NetTie
-* LED load switching injects noise into GNDD; measure GNDA bounce
+* SP06 - GNDA / GNDD star ground noise at the ADC front end
+* rev 0.3.2-fix: the error metric was previously a DC divider artefact of the
+* 10k/1MEG bias network (-32mV) instead of the ground bounce. It is now the
+* reference error an ADC on GNDA actually sees:
+*     err = V(ain) - V(gnda) - V(ref)   [mV]
+* Two independent scenarios in one run:
+*   A: LED return current (1A step) in GNDD - as built.
+*   B: buck power-stage ground current forced through the single NT1 bridge,
+*      which is what audit P0-1 creates (U3 AGND on GNDA, PGND/EP on GNDD).
+* Single bridge modelled as 1 mOhm, PCB return inductance 5 nH.
 
 .include models/custom/passive.lib
 
-* NetTie model: small resistance between GNDD and GNDA
-RNT gndd gnda 1m
+* ---------- scenario A: LED return current in GNDD ----------
+RNT_A   gndd_A gnda_A 1m
+ILED_A  gndd_A 0 PWL(0 0 1m 0 1.01m 1.0 2m 1.0 2.01m 0)
+LRET_A  gndd_A 0 5n
+VREF_A  refA 0 DC 3.3
+RADC_A  refA ainA 10k
+CADC_A  ainA gnda_A 10p
+RLEAK_A ainA gnda_A 1G
+Berr_A  errA 0 V={ (V(ainA,GND)-V(gnda_A,GND)-V(refA,GND))*1000 }
 
-* Clean analog source reference
-VREF ref 0 DC 3.3
+* ---------- scenario B: buck PGND current through the only ground bridge ----------
+RNT_B   gndd_B gnda_B 1m
+* 300mA peak switching current at 2.5 MHz, 50% duty (TPS62142 power stage)
+ISW_B   gndd_B gnda_B PULSE(0 0.3 0.5u 20n 20n 190n 400n)
+LRET_B  gndd_B 0 5n
+VREF_B  refB 0 DC 3.3
+RADC_B  refB ainB 10k
+CADC_B  ainB gnda_B 10p
+RLEAK_B ainB gnda_B 1G
+Berr_B  errB 0 V={ (V(ainB,GND)-V(gnda_B,GND)-V(refB,GND))*1000 }
 
-* LED switch current: 1A pulse returning through GNDD
-ILED gndd 0 PWL(0 0 1m 0 1.01m 1.0 2m 1.0 2.01m 0)
+.tran 5n 5m
+.print tran v(gnda_A) v(errA) v(gnda_B) v(errB)
 
-* Shared PCB inductance in GNDD return path
-LRET gndd 0 5n
+.meas tran gnda_A_pp   PP   v(gnda_A) FROM=1m TO=2.5m
+.meas tran adc_A_err   PP   v(errA)   FROM=1m TO=2.5m
+.meas tran gnda_B_pp   PP   v(gnda_B) FROM=1u TO=500u
+.meas tran adc_B_err   PP   v(errB)   FROM=1u TO=500u
 
-* Analog sensor tied to GNDA
-RADC ref ain 10k
-CADC ain gnda 10p
-RLOAD ain gnda 1MEG
-
-.tran 100n 5m
-.print tran v(gndd) v(gnda) v(ain)
 .end

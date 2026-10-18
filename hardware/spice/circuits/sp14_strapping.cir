@@ -1,0 +1,63 @@
+* SP14: ESP32-S31 power-up / strapping behavior (new for rev 0.3.2 migration)
+* Board: ESP32-S31-WROOM-3 (mcu sheet). Strapping pins per S31 datasheet:
+*   GPIO61 (BOOT_0) + GPIO60 (BOOT_1) -> boot mode; GPIO36/37 float = defaults.
+* Board wiring:
+*   EN (pin5): R2 10k pullup to +3.3V + C1 1uF to GND (RC delay per module guide)
+*   IO61:      R4 10k pullup; boot button S2 -> R6 100 ohm -> GND
+*   IO60:      R3 10k pullup (needed high in joint-download mode)
+*   BQ24074 EN1/EN2: only internal 285k pulldowns (MCU hi-Z at reset) -> USB100
+* Checks:
+*   - 3V3 rail ramps (buck soft-start ~1-3ms); EN crosses VIH(=0.75*VDD, conservative)
+*     ~13.9ms after the rail is stable -> tSU (>=0ms) satisfied, rail stable first.
+*   - Strapping sampling at the EN crossing: IO61/IO60 must be valid high
+*     (SPI boot) without button press; low on IO61 with press -> download mode.
+*   - EN1/EN2 sit at 0V at reset -> charger defaults to USB100 (audit P1-2).
+
+* SP14 - ESP32-S31 power-up and strapping
+*
+* Values from the schematic netlist (rev 0.3.2):
+*   EN net: R2 10k pull-up to +3.3V, C1 1uF to GND (RC = 10ms), and the
+*     S1 (TS24CA) + R5 100 ohm branch, which is NOT modelled here
+*     (see audit P0-5 - the series R sits in the ESD path).
+*   BOOT_0 (IO61): R4 10k pull-up, and S2 -> R6 100 ohm to GND when pressed.
+*   BOOT_1 (IO60): R3 10k pull-up only.
+*   BQ24074 EN1/EN2 internal pull-downs = 285k, so they read 0 while the MCU
+*     is in reset -> the charger starts in USB100 mode.
+*
+* NOTE: the S31 datasheet strap values are taken from the module hardware design
+* guidelines; this model only checks the RC timing and the resulting DC levels.
+
+.include models/custom/passive.lib
+
+* +3.3V rail ramp via buck soft-start
+V3V3 v3v3 0 PWL(0 0 1m 0 3m 3.3 60m 3.3)
+
+* EN RC delay
+R2 v3v3 en 10k
+C1 en 0 1u
+
+* Boot strap, scenario A: button open -> SPI boot (IO61=1, IO60=1)
+R4a v3v3 io61a 10k
+Cpa io61a 0 10p
+R3  v3v3 io60 10k
+Cp0 io60 0 10p
+
+* Boot strap, scenario B: button held (S2 closed: 100 ohm to GND) -> download
+R4b v3v3 io61b 10k
+R6b io61b 0 100
+
+* Charger EN1/EN2 at reset: MCU hi-Z + BQ24074 internal 285k pulldown
+Ren1 en1n 0 285k
+Ren2 en2n 0 285k
+Cen1 en1n 0 10p
+Cen2 en2n 0 10p
+
+.tran 100u 60m
+.print tran v(v3v3) v(en) v(io61a) v(io61b) v(io60) v(en1n)
+.meas tran t_en_vih  WHEN v(en)=2.475 RISE=1
+.meas tran io61a_en  FIND v(io61a) AT=18m
+.meas tran io61b_en  FIND v(io61b) AT=18m
+.meas tran io60_en   FIND v(io60) AT=18m
+.meas tran en1_rst   FIND v(en1n) AT=5m
+.meas tran v33_stable FIND v(v3v3) AT=4m
+.end

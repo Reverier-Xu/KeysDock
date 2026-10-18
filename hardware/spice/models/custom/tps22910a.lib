@@ -1,26 +1,36 @@
-* TPS22910AYZVR behavioral model: 5.5V 2A load switch, active-low enable
+* TPS22910AYZVR behavioral model: 5.5V 2A load switch  (rev 0.3.2 fix)
 * Pins: VIN, VOUT, GND, ON
-* On-resistance ~60mΩ; controlled turn-on slew ~1V/µs at 3.3V; reverse-current protection
+* Datasheet (TPS22910A, SLVSek... tps22910a.pdf):
+*   - ON pin is ACTIVE-HIGH, VIH(min) = 1.1V (old model wrongly used active-low).
+*   - Ron ~= 60mOhm; max continuous current 2A; no current-limit feature.
+*   - Rise time ~1us at 3.3V (slew ~3.3V/us) -> large output caps cause huge inrush.
+*   - Reverse-current protection: switch opens when VOUT > VIN + ~44mV (RTS arg).
 
 .SUBCKT TPS22910A VIN VOUT GND ON
 
-* Active-low enable: switch on when ON < ~0.5V
-BEN EN_INT 0 V=V(ON,GND)<0.6?3.3:0
+* Active-high enable comparator (VIH 1.1V)
+BEN EN_INT 0 V=V(ON,GND)>1.1?3.3:0
 
-* Slew-limited output voltage (simple RC representation)
+* Slew-limited gate (~1us rise time: 1k * 1n)
 R_SLEW EN_INT VOUT_CTRL 1k
-C_SLEW VOUT_CTRL GND 300p
+C_SLEW VOUT_CTRL GND 1n
 
-* On-state: voltage-controlled resistor between VIN and VOUT
-* Uses a VCCS with parallel high resistance for off-state; limited to 2A
-GOUT VOUT VIN VALUE={(V(VOUT,VIN)/60m < -2 ? -2 : (V(VOUT,VIN)/60m > 2 ? 2 : V(VOUT,VIN)/60m)) * (V(VOUT_CTRL,GND)>1.0?1:0)}
+* Reverse-current flag: block when VOUT > VIN + 44mV (smoothed)
+BREV REV_OK 0 V=(V(VOUT,GND)-V(VIN,GND) < 0.044 ? 1 : 0)
+
+* On-state: voltage-controlled resistor between VIN and VOUT.
+* The +-30A clamp is a NUMERIC GUARD only (ngspice needs a bounded expression):
+* the real part has no current limit, it is rated 2A continuous. Inrush well
+* beyond 2A is exactly what SP12 demonstrates, so do NOT read 30A as a rating.
+* NOTE: the ~1us output rise (R_SLEW 1k * C_SLEW 1n) is the datasheet typical
+* at VIN=3.3V; a faster VIN or a hotter part shortens it.
+GOUT VOUT VIN VALUE={
++ (V(VOUT_CTRL,GND)>1.0 ? 1 : 0) * V(REV_OK,GND) *
++ ( (V(VOUT,VIN)/0.06) > 30 ? 30 : ( (V(VOUT,VIN)/0.06) < -30 ? -30 : (V(VOUT,VIN)/0.06) ) ) }
 R_OFF VIN VOUT 1G
 
-* Body diode / output clamp to GND (prevents negative output when off)
+* Output clamp to GND (keeps output defined when off)
 DCLAMP GND VOUT D_SW_CLAMP
-
-* Reverse current protection: disable switch if VOUT > VIN + 44mV
-BREV REV_FLAG 0 V=V(VOUT,GND)>V(VIN,GND)+0.044?0:3.3
 
 .ENDS TPS22910A
 

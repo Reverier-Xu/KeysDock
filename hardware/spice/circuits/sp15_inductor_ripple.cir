@@ -1,0 +1,33 @@
+* SP15 - TPS62142 inductor current ripple and peak vs the 2A current limit
+*
+* rev 0.3.2-fix:
+*   - Switching frequency corrected from 2.4MHz to 2.5MHz. The board ties FSW to
+*     GND and the datasheet gives "low ~= 2.5 MHz" (tps62140a.pdf pin 7).
+*   - The previous revision ran a single 1A load point and then EXTRAPOLATED the
+*     2A number in the report. Both load points are now simulated.
+*   - Real load estimate for this board: ESP32-S31-WROOM-3 ~0.8A burst,
+*     78 hall sensors 78*0.6mA = 47mA, muxes/ADC/aux ~20mA => ~0.9A peak.
+*     The 2A point is a limit check, not an expected operating point.
+
+.include models/custom/passive.lib
+
+* 4.4V in, D = 3.3/4.4 = 0.75, 2.5MHz => Ton = 300ns, T = 400ns
+VSW sw 0 PULSE(0 4.4 2u 5n 5n 300n 400n)
+VILM swm vout DC 0
+XL1  sw swm L_2U2_BUCK
+Xc1  vout 0 C0402_22U
+* 1A for 150us, then 2A. The LC still rings for ~100us after a load step, so
+* the measurement windows sit at the END of each segment.
+ILOAD vout 0 PWL(0 1.0 150u 1.0 150.01u 2.0 250u 2.0)
+
+.tran 0.5n 250u
+.print tran v(sw) v(vout) i(VILM)
+
+.meas tran il_max_1A MAX i(VILM) FROM=140u TO=150u
+.meas tran il_min_1A MIN i(VILM) FROM=140u TO=150u
+.meas tran vout_1A   AVG v(vout) FROM=140u TO=150u
+.meas tran il_max_2A MAX i(VILM) FROM=245u TO=250u
+.meas tran il_min_2A MIN i(VILM) FROM=245u TO=250u
+.meas tran vout_2A   AVG v(vout) FROM=245u TO=250u
+
+.end

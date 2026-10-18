@@ -1,21 +1,26 @@
 * TLA2518 8-channel 12-bit SAR ADC analog-front-end behavioral model
-* Models input switch resistance, sample cap, and sampling timing.
-* Pins: AIN, SAMP (sampling clock high=sample), DVDD, DGND, DOUT
-* Output DOUT is a voltage representing the sampled input.
+* rev 0.3.2-fix (2026-10-18):
+*   - RSW corrected from 500 Ohm to the datasheet value (150 Ohm typ).
+*     The previous revision also placed a fixed 500 Ohm resistor in parallel
+*     with the switched path, so the effective switch resistance was 250 Ohm
+*     AND the sample capacitor never truly held. Now a single real switch.
+*   - No 12-bit quantiser / no ESD clamp diodes: DOUT is an analog voltage.
+*     Reported acquisition errors are therefore lower bounds.
+*
+* Datasheet: hardware/docs/tla2518.pdf, Fig. 22
+*   RSW = 150 Ohm typ, CSH = 12 pF. Pins: AIN, SAMP, DVDD, DGND, DOUT.
 
 .SUBCKT TLA2518_AFE AIN SAMP DVDD DGND DOUT
 
-* Input switch: Ron ~500Ω
-R1 AIN SAMP_NODE 500
+* Input multiplexer/switch: RSW in series with the sampling capacitor
+S1 AIN SAMP_NODE SAMP DGND SW_ADC
 
-* Sample capacitor 12pF
-C1 SAMP_NODE DGND 12p
+* Sampling capacitor (datasheet CSH = 12 pF)
+CSH SAMP_NODE DGND 12p
 
-* Sampling switch: when SAMP high, capacitor tracks AIN; when low, holds
-* Modeled as a voltage-controlled conductance
-G1 AIN SAMP_NODE VALUE={V(AIN,SAMP_NODE)/500 * (V(SAMP,DGND)>1.5?1:0.001)}
-
-* Output: sampled voltage
-BDOUT DOUT 0 V={V(SAMP_NODE,DGND)}
+* Buffered output = voltage held on the sampling capacitor
+BDOUT DOUT 0 V=V(SAMP_NODE,DGND)
 
 .ENDS TLA2518_AFE
+
+.MODEL SW_ADC SW(VT=1.65 VH=0.1 RON=150 ROFF=1G)

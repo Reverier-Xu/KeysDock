@@ -1,27 +1,54 @@
-* SP04: Hall sensor -> mux -> ADC signal chain settling and scan time
-* Simplified ideal mux + ADC AFE model for convergence
+* SP04 - Hall sensor -> XL4067TS mux -> TLA2518 ADC signal chain
+* rev 0.3.2-fix: uses the real XL4067TS and TLA2518_AFE models instead of
+* ad-hoc R/G sources, so Ron (200R), Cch (5p), Cout (20p) and RSW (150R) now
+* come from the models, and the mux can actually turn off.
+* The interesting event is a CHANNEL SWITCH (key N -> key N+1), which is what
+* the 400ns acquisition window has to settle from.
 
 .include models/custom/sc4823s6.lib
 .include models/custom/tla2518_afe.lib
+.include models/custom/xl4067ts.lib
 .include models/custom/passive.lib
 
 V3V3 vdd 0 DC 3.3
 
-* Hall sensor with magnetic field step (sleep tied active-high = running)
-VH mag 0 PWL(0 0 1u 0 2u 100 20u 100 21u 0)
-VSLEEP sleep 0 DC 3.3
-XHALL vdd 0 hall_out sleep 0 awake mag SC4823S6
+* key 1: 100 Gs magnetic step at 2us  -> VOUT = 1.65 + 0.33 = 1.98V
+VMAG mag 0 PWL(0 0 1u 0 2u 100 30u 100)
+VSLEEP sleep 0 DC 0
+* work mode: AWAKE is an input here; the MCU drives SAKI_MOVE high (1M internal
+* pull-up modelled, 77 siblings in parallel on the real board)
+RAWAKE awake vdd 1meg
+XHALL vdd 0 y0 sleep 0 awake mag SC4823S6
 
-* Ideal mux switch: 200Ω Ron, enabled when eb is low
-VEN  eb 0 PWL(0 3.3 5u 3.3 6u 0 25u 0 26u 3.3)
-Rmux hall_out adc_in 200
-Gmux adc_in 0 VALUE={V(hall_out,adc_in)/200 * (V(eb)<1.0?1:0.001)}
-Ccom adc_in 0 20p
+* key 2 idle at mid-scale
+Vy1 y1 0 DC 1.65
+* Y2..Y15 unused on this group, left open (the model has 100MOhm leakage)
 
-* ADC sample/hold with sampling pulse
-VSAMP samp 0 PWL(0 0 15u 0 15.1u 3.3 15.5u 3.3 15.6u 0 25u 0)
-XADC adc_in samp vdd 0 adc_code TLA2518_AFE
+* E# asserted at 5us; channel 0 (Y0) scanned 5us..10us, then channel 1 (Y1)
+Ven eb 0 PWL(0 3.3 4.9u 3.3 5u 0 30u 0)
+Va0 a0 0 PWL(0 0 9.9u 0 10u 3.3 30u 3.3)
+Va1 a1 0 DC 0
+Va2 a2 0 DC 0
+Va3 a3 0 DC 0
+Xmux com y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12 y13 y14 y15
++    a0 a1 a2 a3 eb vdd 0 XL4067TS
 
-.tran 10n 30u
-.print tran v(hall_out) v(adc_in) v(samp) v(adc_code)
+* TLA2518 acquisition: SAMP high 400ns (15.10us .. 15.50us)
+VSAMP samp 0 PWL(0 0 15u 0 15.1u 3.3 15.5u 3.3 15.6u 0 26u 0)
+XADC com samp vdd 0 adc_code TLA2518_AFE
+
+* diagnostic nodes (millivolts)
+Berr_mux   err_mux 0 V={ (V(com,GND)-V(y1,GND))*1000 }
+Berr_chain err_ch  0 V={ (V(adc_code,GND)-V(y1,GND))*1000 }
+
+.tran 2n 30u
+.print tran v(y0) v(com) v(samp) v(adc_code)
+
+.meas tran v_hall      FIND v(y0)      AT=9u
+.meas tran t_addr50    WHEN v(a0)=1.65 RISE=1
+.meas tran v_step      FIND v(err_mux) AT=10.02u
+* settling to 0.4mV (= 1/2 LSB at 3.3V / 12 bit) after the channel switch
+.meas tran t_settle    WHEN v(err_mux)=0.4 FALL=1
+.meas tran err_chain   FIND v(err_ch)  AT=15.45u
+
 .end

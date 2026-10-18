@@ -1,22 +1,37 @@
-* SP08: SC4823S6 hall sensor sleep / wake timing
-* Drive RANA (sleep) low then high; observe SAKI_MOVE wake pulse
+* SP08 - Hall sleep / wake timing through the SC4823 polled wake detector
+*
+* rev 0.3.2-fix: the previous revision let the model detect an |dB| step
+* instantly and reported t_wake = 0.3us, which understated the real latency by
+* four orders of magnitude. The SC482X only evaluates the field every
+* tinterval = 12.5ms (typ) / 15ms (max) while in sleep mode, and it wakes on a
+* VOUT DECREASE of more than 0.4V (~121 Gs at 3.3mV/Gs), not on |dB|.
+*
+* Board context: all 78 HE_AWAKE pins are wired-OR to SAKI_MOVE (ESP32 IO1).
+* While sleeping the MCU tri-states IO1; the sensors' internal 1MOhm pull-ups
+* in parallel (~12.8k) hold the line high, and any sensor pulls it low.
 
 .include models/custom/sc4823s6.lib
 .include models/custom/passive.lib
 
 V3V3 vdd 0 DC 3.3
 
-* Magnetic field present after 10us
-VMAG mag 0 PWL(0 0 10u 0 11u 100 100u 100)
+* enter sleep at 100us, stay asleep for the rest of the run
+VSLEEP sleep 0 PWL(0 0 99u 0 100u 3.3 40m 3.3)
 
-* Sleep control: high (active) initially, low (sleep) from 50us to 80us
-VSLEEP sleep 0 PWL(0 3.3 50u 3.3 51u 0 80u 0 81u 3.3 150u 3.3)
+* magnet moves 2ms after sleep was entered: -200 Gs => VOUT drops 0.66V
+VMAG mag 0 PWL(0 0 1.999m 0 2m -200 39.9m -200)
 
-XHALL vdd 0 vout sleep 0 awake mag SC4823S6
+XHALL vdd 0 vout sleep 0 awake mag SC4823S6 PARAMS: BREST=0
 
-* SAKI_MOVE pull-up (10k to +3.3V)
-RPU awake vdd 10k
+* 78 internal 1MOhm pull-ups in parallel, 100pF of wiring/mux capacitance
+RPU   awake vdd 12.9k
+CLINE awake 0 100p
 
-.tran 100n 150u
+.tran 1u 40m
 .print tran v(sleep) v(mag) v(vout) v(awake)
+
+.meas tran t_wake     WHEN v(awake)=1.65 FALL=1
+.meas tran v_awake_idle FIND v(awake) AT=1m
+.meas tran vout_asleep  FIND v(vout)  AT=1.5m
+
 .end

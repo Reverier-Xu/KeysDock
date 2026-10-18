@@ -9,7 +9,9 @@ R8 vin aout 100k
 R9 aout 0 100k
 C3 aout 0 100n
 
-.op
-.dc VBAT 3.0 4.5 0.1
+.dc VBAT 3.0 4.6 0.1
 .print dc v(aout) i(VBAT)
+.meas dc ain7_at42 FIND v(aout) AT=4.2
+.meas dc ain7_at45 FIND v(aout) AT=4.5
+.meas dc ain7_at30 FIND v(aout) AT=3.0
 .end

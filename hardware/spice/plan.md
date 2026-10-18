@@ -1,56 +1,79 @@
 # KeysDock SPICE Simulation Plan
 
 ## Objective
-Use ngspice to validate the KeysDock rev 0.3.0 hardware across power, analog, digital, and reliability domains.
 
-## Model Sourcing Strategy
-1. **First-party manufacturer models** — downloaded from TI where available and unencrypted.
-2. **Third-party open-source libraries** — KiCad Spice Library, LTwiki, ngspice examples (checked; no direct matches for the exotic parts).
-3. **Custom behavioral models** — built from datasheets when no compatible model exists.
+Validate the KeysDock rev 0.3.2 hardware (ESP32-S31-WROOM-3 + TUSB320LAI) across power,
+analog and reliability domains before fabrication, and keep the board's documented
+assumptions honest.
 
-## Model Inventory
+**Re-baselined 2026-10-18.** The previous revision of the suite passed 17/17 but several
+numbers were model artefacts (inverted TVS junctions, a Schottky stand-in for a silicon
+rectifier, a mux that could never turn off, an instant wake detector). Those are fixed; see
+`reports/findings.md` section 0 for the list and `models/model-inventory.md` for what each
+model is now anchored to.
 
-| Component | MPN | Source | File | ngspice status | Usage |
-|-----------|-----|--------|------|----------------|-------|
-| Load switch | TPS22910AYZVR | TI first-party (SLVMA45A) | `models/vendor/ti/SLVMA45A/SLVMA45/TPS22910A_TRANS.LIB` | Reference only — uses PSpice digital primitives incompatible with ngspice 46 | Behavioral replacement used in sims |
-| Buck converter | TPS62142RGTR | TI first-party (SLVM442B) | `models/vendor/ti/SLVM442B/TPS62142_PSPICE_TRANS/TPS62142_TRANS.lib` | Reference only — uses PSpice constructs incompatible with ngspice 46 | Behavioral replacement used in sims |
-| ADC | TLA2528 (similar family) | TI first-party (SBAM431) | `models/vendor/ti/SBAM431/TLA2528_TRANS.LIB` | Reference only — TINA format, not ngspice compatible | Behavioral TLA2518 AFE used in sims |
-| Charger / power-path | BQ24074RGTR | TI — **no SPICE model offered** | N/A | Custom behavioral | `models/custom/bq24074.lib` |
-| Analog mux | XL4067TS | XINLUDA — no model | N/A | Custom behavioral | `models/custom/xl4067ts.lib` |
-| Hall sensor | SC4823S6-TR | Semiment — no model | N/A | Custom behavioral | `models/custom/sc4823s6.lib` |
-| RGB LED | XL-6028RGBW-WS2812B | XINGLIGHT — no model | N/A | Custom behavioral load | `models/custom/ws2812b.lib` |
-| ESD array | TPD4E05U06DQAR | TI — no SPICE model | N/A | Generic TVS behavioral | `models/custom/tvs.lib` |
-| ESD diode | TPD1E10B06DPYR | TI — no SPICE model | N/A | Generic TVS behavioral | `models/custom/tvs.lib` |
-| TVS | TS24CA | SHOU HAN — no model | N/A | Generic TVS behavioral | `models/custom/tvs.lib` |
-| Schottky | SM4007PL | MCC — generic model | N/A | Generic diode | ngspice built-in + `models/custom/diode.lib` |
-| Inductor | 2.2µH | cjiang — no model | N/A | Ideal + DCR | `models/custom/passive.lib` |
+Netlist cross-check: every circuit value is taken from a netlist exported with
+`kicad-cli sch export netlist --format kicadsexpr hardware/keysdock.kicad_sch`, and the
+schematic was re-verified to be identical to the PCB pin-for-pin on the same date.
 
-## Simulation Matrix
+## Toolchain
 
-| ID | Title | Circuit | Key Metrics | Priority |
-|----|-------|---------|-------------|----------|
-| SP01 | VBAT monitor divider & ADC input range | `circuits/sp01_vbat_divider.cir` | AIN7 vs VBAT, overvoltage at VBAT=4.5V | P0 |
-| SP02 | BQ24074 power-path & charger behavior | `circuits/sp02_charger.cir` | +4V vs VIN/VBAT, charge current, TS fault | P0 |
-| SP03 | TPS62142 buck regulation & load transient | `circuits/sp03_buck.cir` | Vout regulation, ripple, inrush with 220µF | P0 |
-| SP04 | Hall → mux → ADC signal chain | `circuits/sp04_hall_mux_adc.cir` | Settling time, scan time, noise | P0 |
-| SP05 | Mux crosstalk | `circuits/sp05_mux_crosstalk.cir` | Coupling from active channel to quiet channel | P1 |
-| SP06 | Ground noise / NetTie star ground | `circuits/sp06_ground_noise.cir` | GNDA bounce vs GNDD with LED switching | P1 |
-| SP07 | PDN impedance | `circuits/sp07_pdn_impedance.cir` | |Z| of +3.3V vs frequency | P1 |
-| SP08 | Hall sleep / wake timing | `circuits/sp08_sleep_wake.cir` | RANA latency, SAKI_MOVE pulse | P1 |
-| SP09 | USB VBUS TVS clamp | `circuits/sp09_usb_vbus_tvs.cir` | Clamp voltage, peak current | P1 |
-| SP10 | USB data-line ESD clamp | `circuits/sp10_usb_data_tvs.cir` | D+/D- clamp, loading capacitance | P1 |
-| SP11 | ADC reference / sampling glitches | `circuits/sp11_adc_sampling.cir` | Acquisition error vs source impedance | P1 |
-| SP12 | TPS22910A LED load-switch inrush & current budget | `circuits/sp12_led_load_switch.cir` | Inrush, VCC droop, max DC current | P1 |
-| SP13 | VBAT ripple and Schottky behavior | `circuits/sp13_vbat_ripple.cir` | Schottky behavior, battery ripple | P2 |
-| SP14 | ESP32 strapping / power-on (behavioral) | `circuits/sp14_strapping.cir` | Boot pin levels at power-up | P2 |
-| SP15 | Buck inductor current ripple | `circuits/sp15_inductor_ripple.cir` | Inductor current, saturation margin | P2 |
-| SP16 | BQ24074 TS bias compliance | `circuits/sp16_ts_bias.cir` | TS/VIN window vs bias network | P0/P1 |
-
-## How to Run
+ngspice 47, batch mode, **without** `-r` (a rawfile suppresses all `.print`/`.meas` output).
 
 ```bash
-cd /home/reverier/Code/Hardware/KeysDock/hardware/spice
-python3 scripts/run_all.py
+cd hardware/spice
+python3 scripts/run_all.py            # all 17
+python3 scripts/run_all.py -k SP12    # one
 ```
 
-Results are written to `results/` as CSV/PNG-compatible raw files and summarized in `reports/simulation-summary.md`.
+`run_all.py` parses every `.meas` value out of the log, evaluates a requirement table, and
+writes `results/summary.json` plus `reports/simulation-summary.md`. Requirements that are
+expected to fail while a known schematic issue is open are listed in `KNOWN_OPEN` and
+reported as `KNOWN-OPEN` rather than as failures, so a red run always means something new.
+`results/*.raw` and `results/*.log` are scratch output and are gitignored.
+
+## Model sourcing strategy
+
+1. **First-party manufacturer models** where they exist and are ngspice-compatible.
+2. **Third-party open-source libraries** — checked, no matches for these parts.
+3. **Custom behavioral models** built from the datasheets in `hardware/docs/`, with the
+   datasheet anchor recorded in the model header and in `models/model-inventory.md`.
+
+## Simulation matrix
+
+| ID | Title | Circuit | Key metrics | Priority | Status |
+|----|-------|---------|-------------|----------|--------|
+| SP01 | VBAT monitor divider & ADC range | `sp01_vbat_divider.cir` | AIN7 vs VBAT | P0 | PASS |
+| SP02 | BQ24074 power path & charge modes | `sp02_charger.cir` | SYS, ICHG, EN1/EN2 table, supplement | P0 | PASS |
+| SP03 | TPS62142 regulation & load step | `sp03_buck.cir` | Vout regulation, dip, soft-start | P0 | PASS |
+| SP04 | Hall → mux → ADC signal chain | `sp04_hall_mux_adc.cir` | Channel-switch settling vs 400 ns | P0 | PASS |
+| SP05 | Mux off-channel crosstalk | `sp05_mux_crosstalk.cir` | Common-node ripple vs assumed COFF | P1 | PASS (parameter study) |
+| SP06 | GNDA/GNDD star ground noise | `sp06_ground_noise.cir` | GNDA bounce + ADC ref error, 2 scenarios | P1 | PASS |
+| SP07 | +3.3 V PDN impedance | `sp07_pdn_impedance.cir` | \|Z\| vs frequency | P1 | PASS |
+| SP08 | Hall sleep / wake latency | `sp08_sleep_wake.cir` | t_wake vs the 12.5 ms poll interval | P1 | PASS |
+| SP09 | VBUS + EN-net ESD/TVS | `sp09_usb_vbus_tvs.cir` | Clamp voltages, R5 series-resistor effect | P0-4/P0-5 | P0-5 KNOWN-OPEN |
+| SP10 | USB data-line protection + R19/R20 | `sp10_usb_data_tvs.cir` | Clamp, edge, swing attenuation | P0-3 | PASS |
+| SP11 | ADC acquisition vs source Z / window | `sp11_adc_sampling.cir` | Residual error in LSB | P1 | PASS |
+| SP12 | TPS22910A LED inrush & budget | `sp12_led_load_switch.cir` | Inrush, VCC droop, steady current | P0-2 | KNOWN-OPEN |
+| SP13 | S3 + D1 blocking behaviour | `sp13_vbat_ripple.cir` | pos1/pos3, silicon vs Schottky | P1 | PASS |
+| SP14 | ESP32-S31 power-up / strapping | `sp14_strapping.cir` | EN RC timing, boot straps, EN1/2 default | P1 | PASS |
+| SP15 | Buck inductor ripple | `sp15_inductor_ripple.cir` | ΔIL and peak at 1 A and 2 A | P2 | PASS |
+| SP16 | BQ24074 TS bias compliance | `sp16_ts_bias.cir` | TS window + CHG gating, incl. control case | P0 | PASS |
+| SP17 | TUSB320 VBUS_DET + periphery | `sp17_tusb320_vbus_det.cir` | Threshold vs datasheet window, DC load | P1 | PASS |
+
+## Not covered by SPICE (needs bench or layout review)
+
+- USB 2.0 High-Speed eye diagram / impedance — no module IBIS from Espressif (P0-3).
+- TPS62142 loop stability, ripple and light-load PFM — model is ideal-source + Ron.
+- ADC INL/DNL, mux charge injection, LED data-path timing.
+- PCB-level items: GNDA/GNDD bridge placement, antenna keep-out, decoupling placement.
+  DRC/ERC are handled by `kicad-cli`, not by SPICE.
+
+## How to add a simulation
+
+1. Add `circuits/spNN_name.cir` with a header quoting the **datasheet anchor** for every
+   value taken from a datasheet, and a comment listing what the model does *not* cover.
+2. Register it in `SIMS` and add its `REQUIREMENTS` entries in `scripts/run_all.py`.
+3. Prefer an explicit assertion over a narrative number in the report. If a design issue is
+   known and open, add it to `KNOWN_OPEN` with the audit item id rather than weakening the
+   requirement.

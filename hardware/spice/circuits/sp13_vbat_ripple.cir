@@ -1,19 +1,90 @@
-* SP13: VBAT ripple and Schottky D1 behavior
-* Battery with ripple, Schottky in series, observe +4V rail
+* SP13 - S3 slide switch + D1 blocking-diode behaviour
+*
+* rev 0.3.2-fix: D1 is modelled as D_SM4007 (a real silicon rectifier). The
+*   previous revision used a 40V Schottky stand-in, which made the "OFF position
+*   still charges the battery at ~71mA" conclusion far too optimistic.
+*   Both parts are now simulated so the trade-off is explicit:
+*     case A: SM4007PL silicon (as built)
+*     case B: SS14-class Schottky (what a D1 swap would buy)
+*
+* Board topology (from the netlist):
+*   charger BAT pin == S3 common (pin 2)
+*   S3 pos1 (pin 1) -> battery connector directly        (discharge + charge)
+*   S3 pos3 (pin 3) -> D1 anode, D1 cathode -> battery   (charge only)
+* The charger regulates its BAT pin to 4.2V, modelled as a 4.2V source.
 
 .include models/custom/diode.lib
 .include models/custom/passive.lib
 
-* Battery with 100mV ripple at 100Hz
-VBAT bat 0 SIN(3.7 0.1 100)
+* ================= case A: silicon SM4007PL =================
+XBAT_A cellA 0 BATTERY PARAMS: V=3.7 R=0.05
+* 0V sense: i(VSENSBAT) > 0 = current OUT of the cell (discharging)
+VSENSBAT_A cellA batA DC 0
+Vrip_A ripA 0 SIN(0 0.05 100)
+Rrip_A ripA batA 1k
+* S3 position control: c1 high = pos1 (direct), c3 high = pos3 (via D1)
+VCTL1_A c1A 0 PWL(0 3.3 20m 3.3 20.01m 0 60m 0)
+VCTL3_A c3A 0 PWL(0 0 20m 0 20.01m 3.3 60m 3.3)
+S1_A vnetA npos1A c1A 0 SWMOD
+S2_A vnetA npos3A c3A 0 SWMOD
+RS1_A npos1A batA 5m
+D1_A npos3A npos1A D_SM4007
+C14_A vnetA 0 4.7u
+RDIV_A vnetA 0 200k
+IDIV_A vnetA 0 DC 10u
+* 13 ohm = the system load equivalent used in SP02, but applied ONLY while the
+* OFF position is being checked (20-40ms). It is removed for the charging window
+* so the D1 forward path can be measured on its own.
+SLOAD_A vnetA nloadA cloadA 0 SWMOD
+RLOAD_A nloadA 0 13
+VCTLLOAD_A cloadA 0 PWL(0 0 20m 0 21m 3.3 39m 3.3 40m 0 60m 0)
+* charger holding its BAT pin at 4.2V, 2 ohm source
+VCHG_A chgvA 0 DC 4.2
+RCHG_A chgvA chgswA 2
+SCHG_A chgswA vnetA chcA 0 SWMOD
+VCTLCHG_A chcA 0 PWL(0 0 40m 0 40.01m 3.3 60m 3.3)
 
-* Schottky SM4007PL between battery and system
-D1 bat sys D_SCHOTTKY
+* ================= case B: Schottky SS14 =================
+XBAT_B cellB 0 BATTERY PARAMS: V=3.7 R=0.05
+* 0V sense: i(VSENSBAT) > 0 = current OUT of the cell (discharging)
+VSENSBAT_B cellB batB DC 0
+Vrip_B ripB 0 SIN(0 0.05 100)
+Rrip_B ripB batB 1k
+VCTL1_B c1B 0 PWL(0 3.3 20m 3.3 20.01m 0 60m 0)
+VCTL3_B c3B 0 PWL(0 0 20m 0 20.01m 3.3 60m 3.3)
+S1_B vnetB npos1B c1B 0 SWMOD
+S2_B vnetB npos3B c3B 0 SWMOD
+RS1_B npos1B batB 5m
+D1_B npos3B npos1B D_SCHOTTKY_SS14
+C14_B vnetB 0 4.7u
+RDIV_B vnetB 0 200k
+IDIV_B vnetB 0 DC 10u
+SLOAD_B vnetB nloadB cloadB 0 SWMOD
+RLOAD_B nloadB 0 13
+VCTLLOAD_B cloadB 0 PWL(0 0 20m 0 21m 3.3 39m 3.3 40m 0 60m 0)
+VCHG_B chgvB 0 DC 4.2
+RCHG_B chgvB chgswB 2
+SCHG_B chgswB vnetB chcB 0 SWMOD
+VCTLCHG_B chcB 0 PWL(0 0 40m 0 40.01m 3.3 60m 3.3)
 
-* System load
-Rload sys 0 50
-Csys sys 0 10u
+.model SWMOD SW(VT=1.65 VH=0.1 RON=1m ROFF=1G)
 
-.tran 100u 50m
-.print tran v(bat) v(sys) i(VBAT)
+.tran 100u 60m
+.print tran v(batA) v(vnetA) v(batB) v(vnetB) i(VCHG_A) i(VCHG_B)
+
+* ON position (pos1): VBAT should track the battery
+.meas tran vbat_on_A   AVG v(vnetA) FROM=5m TO=20m
+.meas tran vbat_on_B   AVG v(vnetB) FROM=5m TO=20m
+* OFF position (pos3), no USB: diode blocks discharge
+.meas tran vbat_off_A  AVG v(vnetA) FROM=35m TO=40m
+.meas tran vbat_off_B  AVG v(vnetB) FROM=35m TO=40m
+* node voltage in the OFF position while the charger is connected
+.meas tran vbat_off_chg_A AVG v(vnetA) FROM=50m TO=60m
+.meas tran vbat_off_chg_B AVG v(vnetB) FROM=50m TO=60m
+* battery charge current in the OFF position, USB present (P1-5)
+*   silicon D1: the ~0.7V drop eats the whole 4.2V-3.7V headroom -> no charge
+*   Schottky D1: still pushes ~0.3A
+.meas tran ichg_off_A  AVG i(VSENSBAT_A) FROM=50m TO=60m
+.meas tran ichg_off_B  AVG i(VSENSBAT_B) FROM=50m TO=60m
+
 .end

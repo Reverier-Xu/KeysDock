@@ -1,23 +1,61 @@
 * SC4823S6-TR linear hall-effect sensor behavioral model
-* Pin order: H1=VDD, H2=GND, H3=VOUT, H4=SLEEP, H5=GND2, H6=AWAKE, MAG
-* Supply current active ~1.4mA, sleep ~3uA
-* Sensitivity ~3.3mV/Gs; output centered ~0.5*VDD (~1.65V at 3.3V)
-* AWAKE is modeled as open-drain active-low wake (pulled up externally by 10k).
+* rev 0.3.2-fix (2026-10-18). Datasheet: hardware/docs/sc4823-datasheet.pdf (SC482X Rev.A1.0)
+*
+* Pin order: H1=VCC, H2=VSS, H3=VOUT, H4=SLEEP, H5=VSS, H6=AWAKE, MAG
+*
+* Datasheet behaviour now modelled faithfully:
+*   WORK  (SLEEP = 0, ICC 0.6mA): AWAKE is an *INPUT*. VOUT is active only
+*     while AWAKE is high; AWAKE low forces VOUT high-Z.
+*     ("输入：SLEEP='0'，设置 AWAKE 电压控制 VOUT 状态")
+*   SLEEP (SLEEP = VCC, ISLEEP 1.5uA): VOUT high-Z. An internal auto-wake
+*     detector POLLS VOUT every tinterval = 12.5ms typ / 15ms max and drives
+*     AWAKE LOW when the settled VOUT has DECREASED by more than 0.4V.
+*     ("当检测到 VOUT 静态输出电压减小超过 0.4V 时，AWAKE 引脚输出低电平")
+*   AWAKE has an internal 1.0 MOhm pull-up (datasheet RPullup = 1.0 Mohm).
+*
+* Fixes vs the previous revision:
+*   - AWAKE is no longer unconditionally driven high in work mode; it now
+*     gates VOUT as the datasheet requires, and is high-Z (input) in work mode.
+*   - Wake detection is one-sided (VOUT *decrease*) instead of |dB|.
+*   - The 12.5ms poll interval is modelled, so SP08 reports the real
+*     worst-case wake latency instead of an instantaneous one.
+* NOTE: BREST is the static field present when the part entered sleep.
 
-.SUBCKT SC4823S6 VDD GND VOUT SLEEP GND2 AWAKE MAG
+.SUBCKT SC4823S6 VDD GND VOUT SLEEP GND2 AWAKE MAG PARAMS: BREST=0
 
-* Sleep state: active when SLEEP is high (RANA high = active)
-BSLEEP SLEEP_INT 0 V=V(SLEEP,GND)>1.5?3.3:0
+* ---- mode flag: 1 = work, 0 = sleep (VHSLEEP = 0.7*VCC, VLSLEEP = 0.3*VCC)
+BWORK WORK 0 V=V(SLEEP,GND)<1.0 ? 1 : 0
 
-* Quiescent current
-GIDD VDD GND VALUE={V(SLEEP_INT)>1.5?1.4m:3u}
+* ---- quiescent current (datasheet: 0.6mA work / 1.5u sleep)
+GIDD VDD GND VALUE={V(WORK,GND)>0.5 ? 0.6m : 1.5u}
 
-* Hall output voltage: 1.65V + sensitivity * B(t) (B in Gauss)
-EVOUT VOUT GND VALUE={(1.65 + 3.3m*V(MAG,GND) < 0.05 ? 0.05 : (1.65 + 3.3m*V(MAG,GND) > V(VDD,GND)-0.05 ? V(VDD,GND)-0.05 : 1.65 + 3.3m*V(MAG,GND)))}
+* ---- hall front-end: ratiometric, 3.3mV/Gs, linear range 0.2V .. VCC-0.2V
+BHV HALL_V 0 V={ (1.65 + 3.3m*(V(MAG,GND)-{BREST}) < 0.2 ? 0.2 :
++                 (1.65 + 3.3m*(V(MAG,GND)-{BREST}) > V(VDD,GND)-0.2 ? V(VDD,GND)-0.2 :
++                  1.65 + 3.3m*(V(MAG,GND)-{BREST}))) }
 
-* AWAKE open-drain output: asserted low when |B| exceeds ~30G (wake threshold)
-* If in sleep, AWAKE is high-impedance (pulled up externally).
-BAWAKE AWAKE GND V=V(SLEEP_INT)>1.5 && ABS(V(MAG,GND))>30?0:3.3
-RPD AWAKE GND 1MEG
+* ---- VOUT: active only in work mode AND with the AWAKE input high
+EVOUT VOUT GND VALUE={ (V(WORK,GND)>0.5 && V(AWAKE,GND)>1.65) ? V(HALL_V,GND) : 0 }
+ROUT_HZ VOUT GND 100MEG
+
+* ---- AWAKE internal pull-up (always present)
+RPU_AWAKE AWAKE VDD 1MEG
+
+* ---- sleep-mode auto-wake detector, polled every 12.5ms
+*      (first poll 12.5ms after t=0 in this model; see SP08 note)
+VP_POLL POLL 0 PULSE(0 3.3 12.55m 1u 1u 1u 12.5m)
+*      one-sided: only a VOUT DECREASE of >0.4V (~121 Gs) wakes the host
+BDET DET 0 V={ (V(MAG,GND)-{BREST}) < -121 ? 3.3 : 0 }
+*      sample-and-hold at the poll instant, latched (tau = 100ms) until
+*      the part returns to work mode
+SSAMP DET_H DET POLL 0 SW_POLL
+CSAMP DET_H 0 1n
+RSAMP DET_H 0 100MEG
+GCLR DET_H 0 VALUE={ V(WORK,GND)>0.5 ? V(DET_H,GND)/100 : 0 }
+
+* ---- AWAKE open-drain output: pulls the line LOW on a detected wake
+GAWAKE AWAKE GND VALUE={ (V(WORK,GND)<0.5 && V(DET_H,GND)>1.65) ? V(AWAKE,GND)/50 : 0 }
+
+.MODEL SW_POLL SW(VT=1.65 VH=0.1 RON=1 ROFF=1G)
 
 .ENDS SC4823S6

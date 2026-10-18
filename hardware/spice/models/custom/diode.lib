@@ -1,35 +1,66 @@
 * KeysDock custom diode / TVS models for ngspice
+* rev 0.3.2-fix (2026-10-18). Fixes applied:
+*   1. SM4007PL was modelled as a 40V Schottky. It is a 1000V/1A general-purpose
+*      SILICON rectifier (MCC SM4007PL); the Schottky stand-in understated the D1
+*      forward drop in the S3 "OFF" position by ~0.4V.
+*   2. ALL TVS diodes had their junctions the wrong way round. `D1 IO GND` is a
+*      forward diode from IO to GND, so the models clamped a positive strike at
+*      ~0.7V instead of at the breakdown voltage. SP09/SP10 results were wrong.
+*   3. TPD1E10B06 line capacitance corrected from 0.5pF to the datasheet 12pF.
+*   4. Clamp models refitted to the datasheet TLP/surge clamp points.
+*   5. TS24CA mislabel fixed: on this board it sits on the ESP32 EN net, NOT on
+*      VBUS (VBUS is protected by D2 = TPD1E10B06DPYR).
 
-* Generic Schottky rectifier (SM4007PL-ish, SOD-123FL, 1A 40V Schottky)
-* Forward ~0.3-0.5V, low reverse leakage
-.MODEL D_SCHOTTKY D(IS=1u N=1.2 RS=0.1 CJO=50p VJ=0.4 M=0.35 TT=10n BV=40 IBV=1m)
+* ---------------------------------------------------------------------------
+* SM4007PL SOD-123FL general-purpose silicon rectifier (MCC SM4007PL)
+*   VRRM 1000V, IO 1A, VF ~0.73V @0.1A / ~1.0V @1A, trr 2us (standard recovery)
+*   Reference Schottky equivalent for "what if D1 were a Schottky" re-runs.
+.MODEL D_SM4007       D(IS=50n N=1.9 RS=0.18 CJO=15p VJ=0.7 M=0.33 TT=2u BV=1000 IBV=5u)
+.MODEL D_SCHOTTKY_SS14 D(IS=1u  N=1.2 RS=0.10 CJO=50p VJ=0.4 M=0.35 TT=10n BV=40   IBV=1m)
+.MODEL D_SILICON      D(IS=1f  N=1.0 RS=0.5  CJO=2p  VJ=0.6 M=0.33 TT=4n  BV=75   IBV=1u)
 
-* Generic small-signal silicon diode
-.MODEL D_SILICON D(IS=1f N=1.0 RS=0.5 CJO=2p VJ=0.6 M=0.33 TT=4n BV=75 IBV=1u)
-
-* TPD4E05U06DQAR behavioral model:
-* 4-channel unidirectional TVS array for USB D+/D- / high-speed data.
-* Clamp ~6V, very low capacitance 0.42-0.5pF, low leakage ~10nA.
+* ---------------------------------------------------------------------------
+* TPD4E05U06DQAR - UNIDIRECTIONAL 4-channel ESD array, DQA/USON-10
+*   Datasheet (hardware/docs/tpd4e05u06.pdf):
+*     VRWM 5.5V max, VBR 6.5V min @1mA, RDYN 0.8 ohm (DQA),
+*     CL 0.5pF (DQA), channel-to-channel CCROSS 0.06pF max,
+*     TLP clamp: 10V @1A / 14V @5A (I/O -> GND), 3V @1A / 7V @5A (GND -> I/O).
+*   The model below is a single channel (the part has four). DQA pinout:
+*     1=D1+, 2=D1-, 3=GND, 4=D2+, 5=D2-, 6/7/9/10=NC, 8=GND.
+*   On this board the four channels protect CC1, CC2, DP and DM.
+*   BV/RS fitted to the I/O->GND clamp points: 8.5V + I*1.0 -> 9.5V@1A, 13.5V@5A.
 .SUBCKT TPD4E05U06 IO GND
-D1 IO GND D_TVS_5V5
+D1 GND IO D_TVS_5V5_U
 C1 IO GND 0.5p
 .ENDS TPD4E05U06
+.MODEL D_TVS_5V5_U D(IS=10n N=1.2 RS=1.0 CJO=0.5p VJ=0.6 M=0.3 BV=8.5 IBV=1m)
 
-.MODEL D_TVS_5V5 D(IS=10n N=1.0 RS=0.5 CJO=0.5p VJ=0.6 M=0.3 BV=6.0 IBV=1m)
-
-* TPD1E10B06DPYR behavioral model:
-* Single-channel unidirectional TVS for VBAT / sensitive lines.
-* Vrwm 5.5V, clamp ~9V typical, low leakage.
+* ---------------------------------------------------------------------------
+* TPD1E10B06DPYR - BIDIRECTIONAL single-channel ESD diode, DPY 2-pin X1SON
+*   Datasheet (hardware/docs/tpd1e10b06.pdf):
+*     VRWM 5.5V, VBR 6.0V min @1mA, RDYN 0.4 ohm, CIO 12pF typ,
+*     clamp 10V max @Ipp=1A and 14V @Ipp=5A (8/20us), surge 6A (8/20us),
+*     IEC 61000-4-2 +/-30kV contact. "back-to-back TVS diode for bipolar support".
+*   This is the part actually placed on /VUSB as D2.
+*   Back-to-back modelled as two junctions in series (cathodes tied together
+*   internally) so the clamp is symmetric, as a real bidirectional TVS is.
 .SUBCKT TPD1E10B06 IO GND
-D1 IO GND D_TVS_5V5
-C1 IO GND 15p
+* back-to-back: anodes joined internally, one junction breaks down for each
+* polarity, so the clamp is symmetric as on a real bidirectional TVS
+D1 M GND D_TVS_5V5_B
+D2 M IO  D_TVS_5V5_B
+C1 IO GND 12p
 .ENDS TPD1E10B06
+.MODEL D_TVS_5V5_B D(IS=10n N=1.2 RS=0.5 CJO=5p VJ=0.6 M=0.3 BV=4.3 IBV=1m)
 
-* TS24CA bidirectional TVS (behavioral)
-* Datasheet indicates working voltage ~24V, clamp ~40V+. Used on VBUS path.
+* ---------------------------------------------------------------------------
+* TS24CA bidirectional TVS (SHOU HAN). Placed on the ESP32 EN net (S1) in
+* series with R5 100 Ohm to GND, NOT on VBUS.
+*   *** UNVERIFIED *** the supplied datasheet is a scan with no machine-readable
+*   parameter table, so Vbr/Cj below are engineering estimates only. See audit
+*   item P2-5. Same back-to-back structure as TPD1E10B06.
 .SUBCKT TS24CA A B
-D1 A B D_TVS_24V_BI
-D2 B A D_TVS_24V_BI
+D1 M A D_TVS_24V_BI
+D2 M B D_TVS_24V_BI
 .ENDS TS24CA
-
-.MODEL D_TVS_24V_BI D(IS=10n N=1.0 RS=0.5 CJO=50p VJ=0.6 M=0.3 BV=27.0 IBV=1m)
+.MODEL D_TVS_24V_BI D(IS=10n N=1.2 RS=0.5 CJO=25p VJ=0.6 M=0.3 BV=13.5 IBV=1m)

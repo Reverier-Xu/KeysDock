@@ -1,38 +1,59 @@
-* SP05: XL4067TS mux crosstalk between adjacent channels
-* Channel 0 driven with 1V 1MHz sine, channel 1 quiet; measure coupling
+* SP05 - XL4067TS mux crosstalk (channel-to-channel / off-channel feedthrough)
+*
+* IMPORTANT: the XL4067 datasheet has NO off-isolation, capacitance or
+* charge-injection table. This is therefore a PARAMETER STUDY over the assumed
+* off-switch capacitance COFF, not a datasheet-backed result. The previous
+* revision hard-coded an arbitrary 0.1% leakage factor into a G source, which
+* simply asserted the answer. Measure the real part before trusting any number.
+*
+* Topology per group on the board: one mux common -> TLA2518 AIN, 16 sensor
+* outputs on Y0..Y15. While Y0 is being scanned, the other 15 sensor outputs
+* still move; their off-switches couple into the common node.
 
+.include models/custom/xl4067ts.lib
 .include models/custom/passive.lib
 
+.param COFF=0.2p
+
 V3V3 vdd 0 DC 3.3
+* scanned channel: quiet, sitting at mid-scale
+Vscan  s0 0 DC 1.65
+* neighbour channel: worst-case AC content (1 MHz, 1V amplitude)
+Vnbr   s1 0 SIN(1.65 1 1MEG)
+* other 14 channels quiet at mid-scale
+Vq2  s2 0 DC 1.65
+Vq3  s3 0 DC 1.65
+Vq4  s4 0 DC 1.65
+Vq5  s5 0 DC 1.65
+Vq6  s6 0 DC 1.65
+Vq7  s7 0 DC 1.65
+Vq8  s8 0 DC 1.65
+Vq9  s9 0 DC 1.65
+Vq10 s10 0 DC 1.65
+Vq11 s11 0 DC 1.65
+Vq12 s12 0 DC 1.65
+Vq13 s13 0 DC 1.65
+Vq14 s14 0 DC 1.65
+Vq15 s15 0 DC 1.65
 
-* Active channel 0 and quiet channel 1
-V0 s0 0 SIN(1.65 1 1MEG)
-V1 s1 0 DC 1.65
+* address 0 -> Y0 on, E# low (enabled), grouped with the real scan timing
+Ven eb 0 DC 0
+Vz0 a0 0 DC 0
+Vz1 a1 0 DC 0
+Vz2 a2 0 DC 0
+Vz3 a3 0 DC 0
+Xmux com s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 s12 s13 s14 s15
++    a0 a1 a2 a3 eb vdd 0 XL4067TS PARAMS: COFF={COFF}
+* DC path for the common node (PCB leakage) - also avoids a singular matrix
+RBLEED com 0 1G
 
-* Mux model: 200Ω Ron, 5pF channel capacitance, 20pF output capacitance
-* Enable always on (eb=0), address 0 selected (a0=0, a1=a2=a3=0)
-VEN eb 0 DC 0
-VA0 a0 0 DC 0
-VA1 a1 0 DC 0
-VA2 a2 0 DC 0
-VA3 a3 0 DC 0
-
-* Channel 0 switch
-R0 s0 com 200
-G0 com 0 VALUE={V(s0,com)/200}
-C0 s0 0 5p
-
-* Channel 1 switch (off, but parasitic coupling)
-R1 s1 com 200
-G1 com 0 VALUE={V(s1,com)/200 * 0.001}
-C1 s1 0 5p
-
-* Output capacitance
-Ccom com 0 20p
-
-* Load
-Rload com 0 1MEG
-
-.tran 10n 5u
+.tran 5n 5u
 .print tran v(s0) v(s1) v(com)
+
+* common-node disturbance caused purely by the off-channel coupling
+Bripple rip 0 V={ (V(com,GND)-1.65)*1000 }
+.meas tran com_dc     AVG  v(com)        FROM=2u TO=5u
+.meas tran rip_max    MAX  v(rip)        FROM=2u TO=5u
+.meas tran rip_min    MIN  v(rip)        FROM=2u TO=5u
+
 .end

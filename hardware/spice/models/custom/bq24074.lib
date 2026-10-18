@@ -1,51 +1,110 @@
-* BQ24074RGTR behavioral model: charger + power-path
+* BQ24074RGTR behavioral model: charger + power-path  (rev 0.3.2 update)
 * Pins: IN, BAT, SYS, TS, ISET, ILIM, ITERM, EN1, EN2, CHG, PGOOD, GND
-* Key behaviors:
-*   - SYS follows max(IN-0.2V, BAT-0.05V) when input present; follows BAT when no input
-*   - Charge current set by ISET resistor: Ichg = 540 / Riset (Ω)  [Kiset ~540 AΩ]
-*   - Input current limit set by ILIM resistor: Ilim = 1550 / Rilim (Ω) for Rilim >=1.1k
-*   - TS pin biased by ~75 uA internal current source; valid window ~0.3 V - 2.1 V
-*   - SYS output current-limited and regulated to ~4.4V max
-*   - PGOOD open-drain active-low when valid VIN present (VIN > UVLO ~3.2V)
-*   - CHG open-drain active-low while charging
+*
+* Datasheet basis (BQ2407x family, ZHCSIF0N / bq24079.pdf):
+*   - IIN-MAX select (Table 7-2): EN2=EN1=0 -> 100mA (USB100);
+*       EN2=0,EN1=1 -> 500mA (USB500); EN2=1,EN1=0 -> KILIM/RILIM;
+*       EN2=EN1=1 -> standby (charging off). EN1/EN2 have ~285k internal pulldowns.
+*   - KILIM = 1610 A*Ohm typ (ILIM 500mA..1.5A range); RILIM valid 1.1k..8k.
+*   - KISET = 890 A*Ohm typ (797..975); RISET valid 590R..8.9k; ISET open = no charge.
+*   - ISET translator: current OUT of ISET pin = ICHG/400 (not driven in this model;
+*       pin is used as a high-impedance sense node to read the programming resistor).
+*   - ITERM threshold (BQ24074, eq. 4/5): ITERM = KITERM * RITERM / RISET,
+*       KITERM = 0.01 in USB100 mode (EN1=EN2=0), 0.03 in every other mode.
+*       Board values R17=3k / R18=750R give 40mA (USB100) / 120mA (ILIM mode).
+*       (An earlier revision of the audit quoted 25mA - that was wrong.)
+*   - INTC = 75uA into TS; valid window VHOT ~0.30V .. VCOLD ~2.10V.
+*   - OUT regulated to VO(REG) = 4.4V typ when input valid; tracks BAT-50mV otherwise.
+*   - System load has priority over charging (input current shared).
+*   - ~CE is not ported (board ties it low = always enabled).
+* NOTE: this is a system-level behavioral model; no thermal regulation, no DPPM foldback,
+*       no timer (board R16 47k ~= 6.3h), no BAT short-check phase.
 
 .SUBCKT BQ24074 IN BAT SYS TS ISET ILIM ITERM EN1 EN2 CHG PGOOD GND
 
-* Internal reference for current programming
-.PARAM K_ISET=540.0
-.PARAM K_ILIM=1550.0
-
-* Detect valid input (above ~3.2V UVLO); smoothed for convergence
+* ---------- valid-input detector (UVLO ~3.2V, smoothed) ----------
 BVIN_OK VIN_OK 0 V=1.65*(1+TANH((V(IN,GND)-3.5)/0.1))
 
-* Internal NTC bias current source (~75 uA) sourced into TS when VIN valid
+* ---------- TS pin: 75uA bias + window check (0.30V .. 2.10V) ----------
 GTS GND TS VALUE={V(VIN_OK)>1.0 ? 75u : 0}
-
-* TS compliance window: VHOT ~0.30 V, VCOLD ~2.10 V (absolute thresholds)
-* Smooth window function for better convergence
 BTS_OK TS_OK 0 V=V(VIN_OK)*0.25*(1+TANH((V(TS,GND)-0.30)/0.05))*(1-TANH((V(TS,GND)-2.10)/0.05))
 
-* Charge current programming from ISET resistor
-* Behavioral model uses a fixed typical charge current when enabled.
-* For accurate current, set ICHG externally via the ICHG parameter.
-.PARAM ICHG=0.5
-GCHG BAT GND VALUE={ -ICHG * 0.5*(1+TANH((V(VIN_OK)-1.0)/0.1)) * 0.5*(1+TANH((V(TS_OK)-1.0)/0.1)) * 0.5*(1+TANH((4.2-V(BAT,GND))/0.05)) }
+* ---------- programming-resistor sensing (1nA test current, high-Z) ----------
+* Pins left undriven; V(pin) ~= 1nA * R_ext  ->  R[Ohm] = V(pin) * 1e9
+ITEST_ISET 0 ISET DC 1n
+RBLD_ISET  ISET GND 100MEG
+ITEST_ILIM 0 ILIM DC 1n
+RBLD_ILIM  ILIM GND 100MEG
+ITEST_ITERM 0 ITERM DC 1n
+RBLD_ITERM  ITERM GND 100MEG
 
-* SYS output: power-path regulator
-* Ideal diode-OR between IN and BAT, with dropout and current limit
-* SYS voltage = min( max(IN-0.2, BAT-0.05), 4.4V ) when VIN_OK; else BAT
-BSYSV SYS_CTRL 0 V=V(VIN_OK)>1.0 ? (V(IN,GND)-0.2 < V(BAT,GND)-0.05 ? V(BAT,GND)-0.05 : (V(IN,GND)-0.2 > 4.4 ? 4.4 : V(IN,GND)-0.2)) : V(BAT,GND)
+* ISET: ICHG_SET = KISET/RISET, clamped to [0, 1.5A]; open pin -> disabled
+BICHG_SET ICHG_SET 0 V={ (V(ISET,GND)*1e9 < 200 ? 1.5 :
++                          (V(ISET,GND)*1e9 > 60e9 ? 1e-9 :
++                           (890.0/(V(ISET,GND)*1e9) > 1.5 ? 1.5 : 890.0/(V(ISET,GND)*1e9)))) }
 
-* Output impedance / current limit of SYS (~1.5A max)
+* ILIM: IILIM_PROG = KILIM/RILIM, clamped [0.2A, 1.5A]; open pin -> safe 0.1A fallback
+BIILIM IILIM_PROG 0 V={ (V(ILIM,GND)*1e9 > 60e9 ? 0.1 :
++                          (1610.0/(V(ILIM,GND)*1e9) < 0.2 ? 0.2 :
++                           (1610.0/(V(ILIM,GND)*1e9) > 1.5 ? 1.5 : 1610.0/(V(ILIM,GND)*1e9)))) }
+
+* ---------- EN1/EN2 input-current-limit table ----------
+BEN1 NEN1 0 V=V(EN1,GND)>1.5?1:0
+BEN2 NEN2 0 V=V(EN2,GND)>1.5?1:0
+BIINMAX IIN_MAX 0 V={ (V(NEN2,GND)<0.5 && V(NEN1,GND)<0.5) ? 0.1 :
++                      (V(NEN2,GND)<0.5 && V(NEN1,GND)>0.5) ? 0.5 :
++                      (V(NEN2,GND)>0.5 && V(NEN1,GND)<0.5) ? V(IILIM_PROG,GND) : 0.1 }
+
+* standby flag (EN2=EN1=1): charging disabled
+BSTDBY STDBY 0 V=(V(NEN2,GND)>0.5 && V(NEN1,GND)>0.5)?1:0
+
+* ---------- system load current sense (through RSYS below) ----------
+BISYS ISYS_A 0 V=(V(SYS_INT,GND)-V(SYS,GND))/0.05
+
+* ---------- charge current ----------
+* headroom = IIN_MAX - system current (system has priority)
+* CV taper near 4.2V; termination below ITERM_TH = 0.01*RITERM/RISET (use 40mA typ for 3k/750R)
+BHEAD HEAD 0 V=(V(IIN_MAX,GND)-V(ISYS_A,GND))
+BCHG_LIM CHG_LIM 0 V={ V(HEAD,GND) < 0.05 ? 0 :
++                       (V(HEAD,GND) > V(ICHG_SET,GND)+0.05 ? V(ICHG_SET,GND) : V(HEAD,GND)-0.05) }
+BTAPER TAPER 0 V=(4.2-V(BAT,GND))/0.05
+
+* Termination threshold from the external RITERM: ITERM = KITERM*RITERM/RISET
+* KITERM = 0.01 in USB100 (EN2=EN1=0), 0.03 otherwise. RITERM open -> 10% of
+* programmed fast-charge current (datasheet default).
+BITERM  ITERM_TH 0 V={ (V(ISET,GND)*1e9 < 200) ? (0.1*V(ICHG_SET,GND)) :
++   (V(ITERM,GND)*1e9 > 60e9
++     ? 0.1*V(ICHG_SET,GND)
++     : ( (V(NEN2,GND)<0.5 && V(NEN1,GND)<0.5) ? 0.01 : 0.03 )
++       * (V(ITERM,GND)*1e9) / (V(ISET,GND)*1e9) ) }
+BCHG_ACT CHG_ACT 0 V={ V(STDBY,GND) < 0.5 && V(TAPER,GND) > 0.01 &&
++                       (V(CHG_LIM,GND)*V(TAPER,GND)) > V(ITERM_TH,GND) ? 1 : 0 }
+BICHG ICHG_ACT_A 0 V=V(CHG_ACT,GND)*V(CHG_LIM,GND)*(V(TAPER,GND)>1?1:(V(TAPER,GND)<0?0:V(TAPER,GND)))
+
+* charge current into BAT (negative = current flowing into battery node)
+GCHG BAT GND VALUE={ -V(ICHG_ACT_A,GND) * (V(VIN_OK,GND)>1.0?1:0) * (V(TS_OK,GND)>1.0?1:0) }
+
+* input current draw from IN: system (limited) + charge
+GIN IN GND VALUE={ V(VIN_OK,GND)>1.0 ?
++                   ( V(ISYS_A,GND) < V(IIN_MAX,GND) ? V(ISYS_A,GND) : V(IIN_MAX,GND) )
++                   + V(ICHG_ACT_A,GND) * (V(VIN_OK,GND)>1.0?1:0) : 0 }
+
+* ---------- SYS power-path regulator ----------
+* SYS = clamp( max(IN-0.2V, BAT-0.05V), 0, 4.4V ) when input valid; else BAT (supplement)
+* supplement mode: system load above IIN_MAX -> battery FET carries the rest,
+* OUT falls back to BAT-VDO (datasheet Battery Supplement mode)
+BSUPP SUPP 0 V=(V(ISYS_A,GND) > V(IIN_MAX,GND)+0.02) ? 1 : 0
+BSYSV SYS_CTRL 0 V=V(VIN_OK)<1.0 ? V(BAT,GND) :
++   ( V(SUPP,GND)>0.5 ? V(BAT,GND)-0.05 :
++     ( (V(IN,GND)-0.2 < V(BAT,GND)-0.05) ? V(BAT,GND)-0.05 :
++       ( (V(IN,GND)-0.2 > 4.4) ? 4.4 : V(IN,GND)-0.2 ) ) )
 EVOUT SYS_INT 0 VALUE={V(SYS_CTRL,GND)}
 RSYS SYS_INT SYS 50m
 
-* PGOOD open-drain: low when VIN valid
+* ---------- status outputs (open-drain on silicon; push-pull proxy here) ----------
 BPGOOD PGOOD GND V=V(VIN_OK)>1.0?0:3.3
 RPD_PGOOD PGOOD GND 10MEG
-
-* CHG open-drain: low when charging (current flowing into BAT)
-BCHG CHG GND V=V(VIN_OK)>1.0 && V(TS_OK)>1.0 && V(BAT,GND)<4.15?0:3.3
+BCHG CHG GND V=(V(CHG_ACT,GND)>0.5 && V(VIN_OK,GND)>1.0 && V(TS_OK,GND)>1.0)?0:3.3
 RPD_CHG CHG GND 10MEG
 
 .ENDS BQ24074

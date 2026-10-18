@@ -1,5 +1,26 @@
 * TPS62142RGTR behavioral model: 3-17V input, 2A synchronous buck, fixed 3.3V output
-* Simplification: ideal 3.3V source with output resistance and RC soft-start.
+* rev 0.3.2-fix (2026-10-18). Datasheet: hardware/docs/tps62140a.pdf
+*
+* Corrections vs the previous revision:
+*   - ISS/TR was 1uA; datasheet says 2.3 / 2.5 / 2.7 uA typ 2.5uA. Soft-start
+*     was therefore modelled ~2.5x too slow. The SS/TR pin now ramps to the
+*     internal 0.8V reference, giving t_SS = C_SS * 0.8V / 2.5uA
+*     = 1.06ms for the board's C11 = 3.3nF.
+*   - UVLO raised from 2.0V to the datasheet value (VUVLO = 2.6/2.7/2.8V
+*     falling, 200mV hysteresis).
+*
+* Model limitations (documented so findings are not over-read):
+*   - This is an ideal-source + Ron model: no current-mode loop, no slope
+*     compensation, no current limit, no PFM power-save at light load.
+*     Ripple/loop-stability must be verified on hardware.
+*   - AGND and PGND are separate pins here but SP03 ties both to node 0, so
+*     this model CANNOT observe the board's AGND(GNDA)/PGND(GNDD) split
+*     (audit P0-1). That is a layout/netlist issue, not a SPICE one.
+*
+* Pin mapping (RGT-16): 1-3 SW, 4 PG, 5 FB, 6 AGND, 7 FSW, 8 DEF, 9 SS/TR,
+*   10 AVIN, 11-12 PVIN, 13 EN, 14 VOS, 15-16 PGND, 17 pad.
+* On this board FB -> GND (fixed 3.3V version), FSW -> GND (=~2.5MHz),
+*   DEF -> GND (nominal 3.3V), EN -> AVIN (permanently enabled).
 
 .SUBCKT TPS62142 PVIN1 PVIN2 AVIN EN SS_TR DEF FSW PGND1 PGND2 PG FB VOS1 VOS2 VOS3 SW1 SW2 SW3 AGND
 
@@ -8,16 +29,20 @@ RIN1 AVIN VIN_INT 1m
 RIN2 PVIN1 VIN_INT 1m
 RIN3 PVIN2 VIN_INT 1m
 
-* Enable detection with UVLO
-BEN EN_OK 0 V=V(AVIN,AGND)>2.0 && V(EN,AGND)>1.0?1:0
+* Enable detection with UVLO (2.7V typ falling)
+BEN EN_OK 0 V=V(AVIN,AGND)>2.7 && V(EN,AGND)>1.0?1:0
 
-* Soft-start: current source charges SS_TR cap when enabled
-* 1uA * 3.3nF -> ~3.3V in 10ms
-GSS 0 SS_TR VALUE={V(EN_OK)>0.5?1u:0}
+* Soft-start: 2.5uA into the external SS/TR capacitor charges to the internal
+* 0.8V reference; VOUT ramps proportionally. 100MEG bleed gives a DC path.
+GSS 0 SS_TR VALUE={V(EN_OK)>0.5?2.5u:0}
 CSS SS_TR AGND 3.3n
+RBLD_SS SS_TR AGND 100MEG
 
-* Regulated output: 3.3V with soft-start and 50mΩ output resistance
-EVOUT OUT_INT AGND VALUE={((3.3*(V(SS_TR,AGND)/3.3 < 1.0 ? V(SS_TR,AGND)/3.3 : 1.0)) < V(VIN_INT,AGND) ? (3.3*(V(SS_TR,AGND)/3.3 < 1.0 ? V(SS_TR,AGND)/3.3 : 1.0)) : V(VIN_INT,AGND))}
+* Reference ramp mapped to VOUT (fixed 3.3V version)
+BRAMP RAMP 0 V=(V(SS_TR,AGND)/0.8 > 1 ? 1 : (V(SS_TR,AGND)/0.8 < 0 ? 0 : V(SS_TR,AGND)/0.8))
+
+* Regulated output: 3.3V with soft-start and 50mOhm output resistance
+EVOUT OUT_INT AGND VALUE={ (3.3*V(RAMP,AGND)) < V(VIN_INT,AGND) ? (3.3*V(RAMP,AGND)) : V(VIN_INT,AGND) }
 ROUT OUT_INT VOS_INT 50m
 
 * Tie outputs together

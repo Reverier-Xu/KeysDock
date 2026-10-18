@@ -1,0 +1,53 @@
+* TUSB320LAIRWBR behavioral model
+* rev 0.3.2-fix (2026-10-18). Datasheet: hardware/docs/tusb320lai.pdf (SLLSEQ8D)
+*
+* Model sourcing note: TI provides ONLY an IBIS model for the TUSB320 (no
+* SPICE / PSpice transient model exists as of 2026-10). This behavioral model
+* was written from the datasheet for power/DC analog checks.
+*
+* Corrections vs the previous revision:
+*   - Quiescent current was 37uA; the datasheet gives IUNATTACHED_UFP and
+*     IACTIVE_UFP = 70uA typ. Now 70uA.
+*   - CC1/CC2 were modelled as 100MOhm leakages. A UFP-mode TUSB320 presents
+*     real Rd pulldowns (RCC_D = 4.6 / 5.1 / 5.6 kOhm typ 5.1k). Now modelled,
+*     which is what lets the board omit external 5.1k CC resistors.
+*
+* Verified peripheral values from the datasheet (see SP17 and docs/architecture.md):
+*   - VBUS_THR = 2.95 / 3.3 / 3.8 V; RVBUS external = 855 / 887 / 920 kOhm;
+*     RVBUS_PD internal = 95 kOhm; debounce tVBUS_DB = 2ms (not modelled).
+*   - Rp_TLext (PORT/ADDR tri-level) = 4.7 kOhm; Rp_ODext (ID/INT_N) = 200 kOhm.
+*   - ADDR = L  -> I2C enabled, 7-bit address 0x47.
+*   - PORT = L  -> UFP (device only).
+*   - EN_N must be held low >= 50ms after VDD is valid; the board ties EN_N to
+*     GND permanently, i.e. the part is always enabled.
+*   - VDD must ramp in <= 25ms.
+* Not modelled: CC role/current-mode state machine, Try.SRC/Try.SNK, I2C
+* register file, dead-battery Rd (4.1-6.1k).
+
+.SUBCKT TUSB320 VDD GND CC1 CC2 PORT VBUS_DET INT_N SDA SCL ADDR ID EN_N
+
+* VBUS_DET internal 95k pulldown (datasheet RVBUS_PD)
+RVBUS_PD VBUS_DET GND 95k
+
+* Quiescent supply current (IUNATTACHED_UFP / IACTIVE_UFP = 70uA typ)
+GIQ VDD GND VALUE={70u}
+
+* VBUS presence flag (comparator ~0.315V on VBUS_DET pin <=> VBUS ~3.3V typ,
+* datasheet VBUS_THR window 2.95-3.8V)
+BVBUS_OK VBUS_OK 0 V=V(VBUS_DET,GND)>0.315 ? 1 : 0
+
+* INT_N / ID open-drain outputs (external 200k pullups on the board)
+BINT INT_DRV 0 V=V(VBUS_OK,GND)>0.5 ? 0 : 3.3
+RINT INT_DRV INT_N 1k
+BID ID_DRV 0 V=3.3
+RID ID_DRV ID 1k
+
+* CC1/CC2: UFP-mode Rd pulldowns (datasheet RCC_D = 5.1k typ)
+RCC1 CC1 GND 5.1k
+RCC2 CC2 GND 5.1k
+
+* PORT / ADDR are tri-level DC inputs - no analog load, listed for clarity
+RPORT PORT GND 100MEG
+RADDR ADDR GND 100MEG
+
+.ENDS TUSB320

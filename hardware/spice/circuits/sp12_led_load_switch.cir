@@ -1,23 +1,39 @@
-* SP12: LED load-switch inrush and current budget
-* Simplified model: 60mΩ switch + 8.2µF LED decoupling + 82-LED static load
-* VIN ramped from 0 to 3.3V; source resistance 0.1Ω
+* SP12 - TPS22910A LED load-switch inrush and current budget
+*
+* rev 0.3.2-fix: C32 was modelled as 10uF; the schematic has C32 = 1uF.
+*   Board-level VCC bank is therefore C15 1u + C32 1u + C33/C34 10u +
+*   C35/C36 100u = 222uF, plus the per-LED 100nF x 82 lumped inside
+*   LED_CHAIN_82 as 8.2uF => 230.2uF total (the audit previously said 239.2uF,
+*   which double-counted the LED decoupling).
+* Source impedance 0.15 ohm + the switch's 60 mOhm Ron = 0.21 ohm.
 
 .include models/custom/tps22910a.lib
 .include models/custom/ws2812b.lib
 .include models/custom/passive.lib
 
-* Ramp +3.3V rail from 0 to 3.3V at t=1ms, with 0.1Ω source resistance
-V3V3ramp src 0 PWL(0 0 1m 0 1.01m 3.3 50m 3.3)
-Rsrc src vin 0.1
+V4V  src 0 DC 4.4
+Rsrc src swin 0.15
+VAMM swin vin DC 0
+XU6  vin vout 0 on TPS22910A
+VON  on 0 PWL(0 0 1m 0 1.01m 3.3 60m 3.3)
 
-* TPS22910A load switch modelled as 60mΩ Ron + controlled turn-on
-* Turn-on ramp modelled by voltage-controlled resistor using soft-start cap
-XU6 vin vout 0 on TPS22910A
-RON on 0 1
+Xc15 vout 0 C0402_1U
+Xc32 vout 0 C0402_1U
+Xc33 vout 0 C0402_10U
+Xc34 vout 0 C0402_10U
+Xc35 vout 0 C1206_100U
+Xc36 vout 0 C1206_100U
 
-* LED chain equivalent: 8.2µF + up to 60mA per LED full white
-XLED vout 0 LED_CHAIN_82 PARAMS: ICC=60m
+* 82 LEDs: 48mA each at full white, plus the lumped 8.2uF LED decoupling
+XLED vout 0 LED_CHAIN_82 PARAMS: ICC=48m
 
-.tran 1u 50m
-.print tran v(src) v(vin) v(vout) I(V3V3ramp)
+.tran 200n 60m
+.print tran v(swin) v(vin) v(vout) i(VAMM)
+
+.meas tran ipeak    MAX i(VAMM) FROM=1m TO=6m
+.meas tran vcc_min  MIN v(vout) FROM=1.02m TO=6m
+.meas tran src_min  MIN v(swin) FROM=1m TO=6m
+.meas tran iload    AVG i(VAMM) FROM=30m TO=60m
+.meas tran vout_ss  AVG v(vout) FROM=30m TO=60m
+
 .end

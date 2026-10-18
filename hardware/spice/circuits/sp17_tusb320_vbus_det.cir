@@ -1,0 +1,43 @@
+* SP17 - TUSB320LAI VBUS_DET divider
+*
+* rev 0.3.2-fix: added the rest of the TUSB320 periphery that the board actually
+*   places (PORT pull-down, ADDR tie-low, ID/INT_N pull-ups) so the model loads
+*   match the schematic netlist, and corrected the model's Iq (70uA, not 37uA)
+*   and CC pulldowns (5.1k Rd, not a leakage).
+*
+* Datasheet-verified values (hardware/docs/tusb320lai.pdf):
+*   VBUS_THR  = 2.95 / 3.3 / 3.8 V      RVBUS_PD internal = 95 kOhm
+*   RVBUS ext = 855 / 887 / 920 kOhm    => board uses 100k + 4x200k = 900 kOhm
+*   Rp_ODext (ID, INT_N) = 200 kOhm; Rp_TLext (PORT, ADDR) = 4.7 kOhm
+*   ADDR = L -> I2C 7-bit address 0x47; PORT = L -> UFP
+*   tVBUS_DB debounce = 2ms (not modelled)
+
+.include models/custom/tusb320.lib
+.include models/custom/passive.lib
+
+VDD  vdd 0 DC 3.3
+XU7  vdd 0 cc1 cc2 port vdet intn sda scl addr id enn TUSB320
+
+* board periphery
+R21  port 0 4.7k          ; PORT = L -> UFP (device only)
+Raddr addr 0 0.001        ; ADDR = L -> I2C address 0x47
+Ren  enn 0 0.001          ; EN_N tied low -> permanently enabled
+R22  vdd id 200k          ; ID open-drain pull-up (datasheet value)
+R24  vdd intn 200k        ; INT_N open-drain pull-up (datasheet value)
+
+* VBUS_DET divider: R31 100k + R27..R30 4 x 200k = 900k series
+VBUS vbus 0 DC 5.0
+R31 vbus n1 100k
+R30 n1 n2 200k
+R29 n2 n3 200k
+R28 n3 n4 200k
+R27 n4 vdet 200k
+
+.dc VBUS 2.0 6.0 0.01
+.print dc v(vdet) v(vbus) i(VBUS)
+
+.meas dc vdet_at5  FIND v(vdet) AT=5.0
+.meas dc vbus_th   WHEN v(vdet)=0.315
+.meas dc iload5    FIND i(VBUS) AT=5.0
+
+.end

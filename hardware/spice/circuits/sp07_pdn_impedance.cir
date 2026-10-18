@@ -1,24 +1,36 @@
-* SP07: +3.3V PDN impedance vs frequency
-* Includes TPS62142 output capacitance bank and ESL/ESR
+* SP07 - +3.3V PDN impedance
+* Output capacitor bank matches the board: C6 22uF + 5x(10uF + 4.7uF) + 2x1uF
+* = 97.5uF (values taken from the schematic netlist, rev 0.3.2).
 
 .include models/custom/passive.lib
 
-* AC current source injecting into +3.3V node
 IAC 0 vout AC 1
+XC1  vout 0 C0402_22U
+XC2  vout 0 C0402_10U
+XC3  vout 0 C0402_10U
+XC4  vout 0 C0402_10U
+XC5  vout 0 C0402_10U
+XC6  vout 0 C0402_10U
+XC7  vout 0 C0402_4U7
+XC8  vout 0 C0402_4U7
+XC9  vout 0 C0402_4U7
+XC10 vout 0 C0402_4U7
+XC11 vout 0 C0402_4U7
+XC12 vout 0 C0402_1U
+XC13 vout 0 C0402_1U
 
-* Output capacitance bank with ESL/ESR
-XC1 vout 0 C0402_22U
-XC2 vout 0 C0402_10U
-XC3 vout 0 C0402_1U
-XC4 vout 0 C0402_4U7
-XC5 vout 0 C0402_4U7
-XC6 vout 0 C1206_100U
-XC7 vout 0 C1206_100U
-
-* Buck regulator modeled as ideal 3.3V with output impedance
 VREG vreg 0 DC 3.3
 RREG vreg vout 50m
 
 .ac dec 20 10 100MEG
 .print ac v(vout)
+
+* 1A AC test current => |v(vout)| is the impedance in ohms
+.meas ac z_10k    FIND v(vout) AT=10k
+.meas ac z_100k   FIND v(vout) AT=100k
+.meas ac z_1meg   FIND v(vout) AT=1MEG
+.meas ac z_10meg  FIND v(vout) AT=10MEG
+* worst-case (peak) impedance over the swept band
+.meas ac z_peak   MAX  v(vout)
+
 .end

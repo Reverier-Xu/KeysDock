@@ -1,30 +1,72 @@
-* SP02: BQ24074 power-path and charger behavior
-* Tests: USB plugged/unplugged, battery charge current, SYS voltage, TS fault
+* SP02 - BQ24074 power-path, input-current-limit modes and charging
+*
+* Programmed values taken from the schematic netlist (rev 0.3.2):
+*   ILIM  R15 = 1.10k  -> IIN_MAX = KILIM/RILIM = 1610/1100 = 1.464 A
+*   ISET  R18 = 750R   -> ICHG    = KISET/RISET = 890/750   = 1.187 A
+*   ITERM R17 = 3k     -> ITERM   = KITERM*RITERM/RISET
+*                         = 0.01*3000/750 = 40 mA in USB100 mode  (eq. 4)
+*                         = 0.03*3000/750 = 120 mA in ILIM mode   (eq. 5)
+*   TMR   R16 = 47k    -> ~6.3 h safety timer (not modelled)
+*   TS    R14 = 10k to GND = datasheet NTC-disabled connection (covered by SP16)
+* System load is modelled as 13 ohm (~330 mA at 4.4V).
+*
+* Note: an earlier revision of this file (and the audit text) quoted ITERM as
+* 25 mA. The datasheet equations give 40/120 mA - the model now derives it from
+* the external RITERM instead of hard-coding a value.
 
 .include models/custom/bq24074.lib
 .include models/custom/passive.lib
 
-* USB input with connector resistance; pulsed to show plug/unplug
 VUSB vusb 0 PWL(0 0 1m 0 2m 5.0 30m 5.0 31m 0 60m 0 61m 5.0)
 RUSB vusb vin 100m
 
-* Battery model
-XBAT bat 0 BATTERY PARAMS: V=3.5 R=0.1
+* ---------- case A: power-on default, EN2=EN1=0 -> USB100 ----------
+XU4A vin batA sysA tsA isetA ilimA itermA 0 0 chgA pgA 0 BQ24074
+RisetA  0 isetA  750
+RilimA  0 ilimA  1.1k
+RitermA 0 itermA 3k
+RTSA    tsA 0    10k
+RsysA   sysA 0   13
+VMEASA  batA batmeasA DC 0
+* the ONLY battery model for this case, behind the 0V sense source
+XBATA_M batmeasA 0 BATTERY PARAMS: V=3.5 R=0.1
 
-* Charger IC
-XU4 vin bat sys ts iset ilim iterm 0 0 chg pg 0 BQ24074
+* ---------- case B: EN2=1, EN1=0 -> ILIM mode ----------
+XU4B vin batB sysB tsB isetB ilimB itermB 0 dcB chgB pgB 0 BQ24074
+RisetB  0 isetB  750
+RilimB  0 ilimB  1.1k
+RitermB 0 itermB 3k
+RTSB    tsB 0    10k
+VEN2B   dcB 0 DC 3.3
+RsysB   sysB 0   13
+VMEASB  batB batmeasB DC 0
+* the ONLY battery model for this case, behind the 0V sense source
+XBATB_M batmeasB 0 BATTERY PARAMS: V=3.5 R=0.1
 
-* Programming resistors
-Riset 0 iset 750
-Rilim vin ilim 1.1k
-Riterm 0 iterm 3k
-
-* SYS load: ~250mA system
-Rsys sys 0 13
-
-* TS bias: current schematic has 10k from TS to GND (datasheet NTC-disabled config)
-RTS ts 0 10k
+* ---------- case C: EN2=EN1=1 -> standby (charging disabled) ----------
+* explicit nodes, not literals: a node named "3.3" is parsed as a number
+Ven1_C en1C 0 DC 3.3
+Ven2_C en2C 0 DC 3.3
+XU4C vin batC sysC tsC isetC ilimC itermC en1C en2C chgC pgC 0 BQ24074
+RisetC  0 isetC  750
+RilimC  0 ilimC  1.1k
+RitermC 0 itermC 3k
+RTSC    tsC 0    10k
+RsysC   sysC 0   13
+VMEASC  batC batmeasC DC 0
+* the ONLY battery model for this case, behind the 0V sense source
+XBATC_M batmeasC 0 BATTERY PARAMS: V=3.5 R=0.1
 
 .tran 100u 80m
-.print tran v(vin) v(bat) v(sys) v(ts) i(XU4.GCHG) v(chg) v(pg)
+.print tran v(vin) v(sysA) v(sysB) v(sysC) i(VMEASA) i(VMEASB) i(VMEASC)
+
+.meas tran sysA_avg   AVG v(sysA)  FROM=10m TO=29m
+.meas tran sysB_avg   AVG v(sysB)  FROM=10m TO=29m
+.meas tran sysC_avg   AVG v(sysC)  FROM=10m TO=29m
+.meas tran ichgA_avg  AVG i(VMEASA) FROM=10m TO=29m
+.meas tran ichgB_avg  AVG i(VMEASB) FROM=10m TO=29m
+.meas tran ichgC_avg  AVG i(VMEASC) FROM=10m TO=29m
+* battery-supplement behaviour with USB removed (30m..60m)
+.meas tran sysA_nousb AVG v(sysA)  FROM=40m TO=59m
+
 .end
